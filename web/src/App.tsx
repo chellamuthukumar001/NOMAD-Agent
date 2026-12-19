@@ -94,13 +94,20 @@ export default function App() {
       <aside className="w-56 border-r border-slate-800 p-4 flex flex-col gap-1">
         <div className="mb-4 px-2">
           <div className="flex items-center justify-between">
-            <h1 className="text-xl font-bold tracking-wider text-emerald-400">NOMAD</h1>
+            <div className="flex items-center gap-2">
+              <img
+                src="/nomad-logo.png"
+                alt="NOMAD logo"
+                className="h-7 w-7 rounded bg-white p-0.5 object-contain"
+              />
+              <h1 className="text-xl font-bold tracking-wider text-orange-400">NOMAD</h1>
+            </div>
             <span
               className={`h-2 w-2 rounded-full ${wsLive ? "bg-emerald-400" : "bg-slate-600"}`}
               title={wsLive ? "WebSocket connected" : "WebSocket disconnected"}
             />
           </div>
-          <p className="text-xs text-slate-400">Trust · Verified Learning · Replay</p>
+          <p className="mt-1 text-xs text-slate-400">Trust · Verified Learning · Replay</p>
         </div>
         {TABS.map((t) => (
           <button
