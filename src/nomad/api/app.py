@@ -12,6 +12,8 @@ from uuid import UUID
 import yaml
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from nomad.core.config import Settings
@@ -538,5 +540,29 @@ def create_app(
                 await websocket.receive_text()
         except WebSocketDisconnect:
             ws_clients.discard(websocket)
+
+    # --- Optional bundled React SPA (Hugging Face Spaces / single-container deploys) ---
+    dist_dir = Path("web/dist")
+    if dist_dir.is_dir():
+        assets_dir = dist_dir / "assets"
+        if assets_dir.is_dir():
+            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+
+        @app.get("/", include_in_schema=False)
+        async def spa_index() -> FileResponse:
+            return FileResponse(dist_dir / "index.html")
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        async def spa_fallback(full_path: str) -> FileResponse:
+            if full_path.startswith(("api/", "ws/")):
+                raise HTTPException(status_code=404, detail="Not found")
+            candidate = (dist_dir / full_path).resolve()
+            try:
+                candidate.relative_to(dist_dir.resolve())
+            except ValueError as exc:
+                raise HTTPException(status_code=404, detail="Not found") from exc
+            if candidate.is_file():
+                return FileResponse(candidate)
+            return FileResponse(dist_dir / "index.html")
 
     return app

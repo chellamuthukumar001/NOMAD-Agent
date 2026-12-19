@@ -37,6 +37,7 @@ services:
       NOMAD_PROVIDER: ${NOMAD_PROVIDER:-openrouter}
       NOMAD_OPENROUTER_MODEL: ${NOMAD_OPENROUTER_MODEL:-openrouter/free}
       NOMAD_SANDBOX_BACKEND: ${NOMAD_SANDBOX_BACKEND:-local_dev}
+      PORT: "8000"
     ports:
       - "8000:8000"
     volumes:
