@@ -12,6 +12,10 @@ from rich.console import Console
 from aegis.core.config import Settings
 from aegis.core.models import Task, TaskBudget
 from aegis.gateway.cli_channel import CLIChannel
+from aegis.memory.consolidation import MemoryConsolidator
+from aegis.memory.privacy import MemoryPrivacyService
+from aegis.memory.retrieval import MemoryRetriever
+from aegis.memory.semantic import SemanticStore
 from aegis.models.factory import build_provider
 from aegis.observability.logging import configure_logging
 from aegis.observability.replay import ReplayEngine
@@ -22,6 +26,7 @@ from aegis.policy.audit import AuditLogger
 from aegis.policy.engine import PolicyEngine
 from aegis.policy.loader import load_policy
 from aegis.policy.snapshots import SnapshotManager
+from aegis.skills.registry import SkillRegistry
 from aegis.storage.sqlite import SQLiteStorage
 from aegis.tools.files import DeleteFileTool, ListFilesTool, ReadFileTool, WriteFileTool
 from aegis.tools.http import HttpFetchTool
@@ -34,7 +39,11 @@ app = typer.Typer(
     no_args_is_help=True,
 )
 audit_app = typer.Typer(help="Inspect and verify the append-only hash-chained audit log.")
+memory_app = typer.Typer(help="Manage per-user episodic/semantic memory and privacy.")
+skill_app = typer.Typer(help="Inspect verified procedural skills.")
 app.add_typer(audit_app, name="audit")
+app.add_typer(memory_app, name="memory")
+app.add_typer(skill_app, name="skill")
 console = Console()
 
 
@@ -65,6 +74,8 @@ def _build_runtime(settings: Settings) -> tuple[SQLiteStorage, AgentOrchestrator
     audit = AuditLogger(storage)
     approvals = ApprovalService(storage, audit, timeout_s=settings.approval_timeout_s)
     snapshots = SnapshotManager(storage, settings.snapshot_dir)
+    memory_retriever = MemoryRetriever(storage)
+    skill_registry = SkillRegistry(storage, settings.skills_dir, audit=audit)
     orchestrator = AgentOrchestrator(
         storage=storage,
         provider=provider,
@@ -76,6 +87,8 @@ def _build_runtime(settings: Settings) -> tuple[SQLiteStorage, AgentOrchestrator
         approvals=approvals,
         snapshots=snapshots,
         approval_handler=channel.request_approval,
+        memory_retriever=memory_retriever,
+        skill_registry=skill_registry,
     )
     return storage, orchestrator, channel
 
@@ -233,6 +246,118 @@ def audit_verify() -> None:
                     f"{report.reason}"
                 )
                 raise typer.Exit(code=1)
+        finally:
+            await storage.close()
+
+    asyncio.run(_go())
+
+
+@memory_app.command("list")
+def memory_list(
+    user_id: str = typer.Option(None, "--user", help="User ID (defaults to config)."),
+) -> None:
+    """List active semantic memories for a user."""
+    settings = Settings()
+    uid = user_id or settings.default_user_id
+
+    async def _go() -> None:
+        storage = SQLiteStorage(settings.db_path)
+        await storage.init()
+        try:
+            facts = await SemanticStore(storage).list(user_id=uid, status="active")
+            for f in facts:
+                console.print(f"[{f.id}] {f.subject} {f.predicate}: {f.object_value}")
+            if not facts:
+                console.print("[dim]No active semantic memories.[/dim]")
+        finally:
+            await storage.close()
+
+    asyncio.run(_go())
+
+
+@memory_app.command("export")
+def memory_export(
+    user_id: str = typer.Option(None, "--user", help="User ID (defaults to config)."),
+) -> None:
+    """Export all memories for a user as JSON."""
+    import json
+
+    settings = Settings()
+    uid = user_id or settings.default_user_id
+
+    async def _go() -> None:
+        storage = SQLiteStorage(settings.db_path)
+        await storage.init()
+        try:
+            bundle = await MemoryPrivacyService(storage).export_all(uid)
+            console.print_json(json.dumps(bundle))
+        finally:
+            await storage.close()
+
+    asyncio.run(_go())
+
+
+@memory_app.command("purge")
+def memory_purge(
+    user_id: str = typer.Option(None, "--user", help="User ID (defaults to config)."),
+) -> None:
+    """Permanently delete all episodic and semantic memories for a user."""
+    settings = Settings()
+    uid = user_id or settings.default_user_id
+
+    async def _go() -> None:
+        storage = SQLiteStorage(settings.db_path)
+        await storage.init()
+        try:
+            ep, sem = await MemoryPrivacyService(storage, AuditLogger(storage)).delete_all(uid)
+            console.print(f"Purged {ep} episodic and {sem} semantic memories for user '{uid}'.")
+        finally:
+            await storage.close()
+
+    asyncio.run(_go())
+
+
+@memory_app.command("consolidate")
+def memory_consolidate(
+    user_id: str = typer.Option(None, "--user", help="User ID (defaults to config)."),
+) -> None:
+    """Run memory consolidation (summarize old episodes, merge dupes, decay unused)."""
+    settings = Settings()
+    uid = user_id or settings.default_user_id
+
+    async def _go() -> None:
+        storage = SQLiteStorage(settings.db_path)
+        await storage.init()
+        try:
+            report = await MemoryConsolidator(storage).run(user_id=uid)
+            console.print(
+                f"Consolidated={report.episodes_consolidated} "
+                f"decayed={report.episodes_decayed} "
+                f"merged_dupes={report.semantic_duplicates_merged}"
+            )
+        finally:
+            await storage.close()
+
+    asyncio.run(_go())
+
+
+@skill_app.command("list")
+def skill_list() -> None:
+    """List registered skills with versions, statuses, and rolling success rates."""
+    settings = Settings()
+
+    async def _go() -> None:
+        storage = SQLiteStorage(settings.db_path)
+        await storage.init()
+        try:
+            skills = await SkillRegistry(storage, settings.skills_dir).list_all()
+            for s in skills:
+                console.print(
+                    f"{s.slug}@{s.version} [{s.status.value}] "
+                    f"rolling={s.metrics.rolling_success_rate:.2f} uses={s.metrics.total_uses}"
+                )
+            if not skills:
+                console.print("[dim]No skills registered yet.[/dim]")
         finally:
             await storage.close()
 

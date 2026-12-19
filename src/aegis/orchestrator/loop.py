@@ -24,6 +24,7 @@ from aegis.core.models import (
     ToolResult,
     TraceKind,
 )
+from aegis.memory.retrieval import MemoryRetriever
 from aegis.models.protocol import ModelProvider
 from aegis.observability.tracing import TaskTracer
 from aegis.orchestrator.budgets import BudgetEnforcer
@@ -35,6 +36,7 @@ from aegis.policy.audit import AuditLogger
 from aegis.policy.engine import PolicyEngine
 from aegis.policy.injection import build_taint_tag, frame_untrusted_data
 from aegis.policy.snapshots import SnapshotManager
+from aegis.skills.registry import SkillRegistry
 from aegis.storage.protocols import StorageProtocol
 from aegis.tools.protocol import ToolContext
 from aegis.tools.registry import ToolRegistry
@@ -73,6 +75,8 @@ class AgentOrchestrator:
         approvals: ApprovalService | None = None,
         snapshots: SnapshotManager | None = None,
         approval_handler: ApprovalHandler | None = None,
+        memory_retriever: MemoryRetriever | None = None,
+        skill_registry: SkillRegistry | None = None,
         planner: Planner | None = None,
         critic: Critic | None = None,
         max_parallel_tools: int = 4,
@@ -88,6 +92,8 @@ class AgentOrchestrator:
         self._approvals = approvals or ApprovalService(storage, self._audit)
         self._snapshots = snapshots
         self._approval_handler: ApprovalHandler = approval_handler or _default_deny_handler
+        self._memory_retriever = memory_retriever
+        self._skill_registry = skill_registry
         self._checkpoints = CheckpointManager(storage)
         self._planner: Planner = planner or DefaultPlanner()
         self._critic: Critic = critic or DefaultCritic()
@@ -149,6 +155,45 @@ class AgentOrchestrator:
             messages = self._initial_messages(task)
             taint_state = []
             idempotency_keys = []
+            if self._memory_retriever is not None:
+                bundle = await self._memory_retriever.retrieve(
+                    user_id=task.user_id, query=task.goal
+                )
+                await self._tracer.record(
+                    task.id,
+                    TraceKind.MEMORY_RETRIEVE,
+                    {
+                        "count": len(bundle.items),
+                        "estimated_tokens": bundle.estimated_tokens,
+                        "ids": [it.item_id for it in bundle.items],
+                    },
+                )
+                block = bundle.render_prompt_block()
+                if block:
+                    messages.insert(1, Message(role="system", content=block))
+            if self._skill_registry is not None:
+                matched_skills = await self._skill_registry.match_active_skills(task.goal)
+                await self._tracer.record(
+                    task.id,
+                    TraceKind.SKILL_RETRIEVE,
+                    {
+                        "count": len(matched_skills),
+                        "skills": [
+                            f"{m.record.slug}@{m.record.version}" for m in matched_skills
+                        ],
+                    },
+                )
+                if matched_skills:
+                    skill_lines = ["Relevant verified active skills:"]
+                    for ms in matched_skills:
+                        skill_lines.append(
+                            f"\n### Skill: {ms.document.frontmatter.name} "
+                            f"(v{ms.record.version}, score={ms.score:.2f})\n"
+                            f"{ms.document.body}"
+                        )
+                    messages.insert(
+                        1, Message(role="system", content="\n".join(skill_lines))
+                    )
 
         budgets = BudgetEnforcer(task.budget, usage=task.usage)
         task_workspace = self._workspace_dir / str(task.id)
