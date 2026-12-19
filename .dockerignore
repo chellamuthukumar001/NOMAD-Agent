@@ -1,0 +1,14 @@
+.git
+.venv
+.nomad
+.env
+.env.*
+__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+web/node_modules
+web/dist
+*.db
+*.db-wal
+*.db-shm
