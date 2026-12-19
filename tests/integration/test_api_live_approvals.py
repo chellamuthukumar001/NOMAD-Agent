@@ -7,10 +7,10 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from aegis.api.app import create_app
-from aegis.core.config import Settings
-from aegis.core.models import ModelResponse, ToolCall
-from aegis.models.mock import MockProvider
+from nomad.api.app import create_app
+from nomad.core.config import Settings
+from nomad.core.models import ModelResponse, ToolCall
+from nomad.models.mock import MockProvider
 
 
 def test_api_live_task_interactive_approval_flow(tmp_path: Path) -> None:
@@ -20,14 +20,14 @@ def test_api_live_task_interactive_approval_flow(tmp_path: Path) -> None:
     )
     settings = Settings(
         _env_file=None,
-        AEGIS_PROVIDER="mock",
-        AEGIS_SANDBOX_BACKEND="local_dev",
-        AEGIS_DATA_DIR=tmp_path,
-        AEGIS_DB_PATH=tmp_path / "live.db",
-        AEGIS_WORKSPACE_DIR=tmp_path / "ws",
-        AEGIS_SNAPSHOT_DIR=tmp_path / "snaps",
-        AEGIS_SKILLS_DIR=tmp_path / "skills",
-        AEGIS_POLICY_PATH=policy_file,
+        NOMAD_PROVIDER="mock",
+        NOMAD_SANDBOX_BACKEND="local_dev",
+        NOMAD_DATA_DIR=tmp_path,
+        NOMAD_DB_PATH=tmp_path / "live.db",
+        NOMAD_WORKSPACE_DIR=tmp_path / "ws",
+        NOMAD_SNAPSHOT_DIR=tmp_path / "snaps",
+        NOMAD_SKILLS_DIR=tmp_path / "skills",
+        NOMAD_POLICY_PATH=policy_file,
     )
     provider = MockProvider(
         responses=[

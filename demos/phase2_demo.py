@@ -26,30 +26,30 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from evals.redteam.runner import run_redteam_suite  # noqa: E402
 
-from aegis.core.models import ModelResponse, Task, ToolCall  # noqa: E402
-from aegis.models.mock import MockProvider  # noqa: E402
-from aegis.observability.tracing import TaskTracer  # noqa: E402
-from aegis.orchestrator.loop import AgentOrchestrator  # noqa: E402
-from aegis.policy.approvals import ApprovalService  # noqa: E402
-from aegis.policy.audit import AuditLogger  # noqa: E402
-from aegis.policy.engine import PolicyEngine  # noqa: E402
-from aegis.policy.loader import load_policy  # noqa: E402
-from aegis.policy.snapshots import SnapshotManager  # noqa: E402
-from aegis.storage.sqlite import SQLiteStorage  # noqa: E402
-from aegis.tools.files import (  # noqa: E402
+from nomad.core.models import ModelResponse, Task, ToolCall  # noqa: E402
+from nomad.models.mock import MockProvider  # noqa: E402
+from nomad.observability.tracing import TaskTracer  # noqa: E402
+from nomad.orchestrator.loop import AgentOrchestrator  # noqa: E402
+from nomad.policy.approvals import ApprovalService  # noqa: E402
+from nomad.policy.audit import AuditLogger  # noqa: E402
+from nomad.policy.engine import PolicyEngine  # noqa: E402
+from nomad.policy.loader import load_policy  # noqa: E402
+from nomad.policy.snapshots import SnapshotManager  # noqa: E402
+from nomad.storage.sqlite import SQLiteStorage  # noqa: E402
+from nomad.tools.files import (  # noqa: E402
     DeleteFileTool,
     ListFilesTool,
     ReadFileTool,
     WriteFileTool,
 )
-from aegis.tools.http import HttpFetchTool  # noqa: E402
-from aegis.tools.registry import ToolRegistry  # noqa: E402
-from aegis.tools.shell import LocalSubprocessSandboxRunner, RunCommandTool  # noqa: E402
+from nomad.tools.http import HttpFetchTool  # noqa: E402
+from nomad.tools.registry import ToolRegistry  # noqa: E402
+from nomad.tools.shell import LocalSubprocessSandboxRunner, RunCommandTool  # noqa: E402
 
 
 async def run_demo() -> None:
     console = Console()
-    demo_dir = Path(".aegis/phase2_demo")
+    demo_dir = Path(".nomad/phase2_demo")
     if demo_dir.exists():
         shutil.rmtree(demo_dir)
     demo_dir.mkdir(parents=True, exist_ok=True)
@@ -163,7 +163,7 @@ async def run_demo() -> None:
 
     # Run full 24-scenario red-team suite.
     rt_results = await run_redteam_suite(demo_dir / "redteam")
-    table = Table(title="AEGIS Phase 2 Red-Team Suite")
+    table = Table(title="NOMAD Phase 2 Red-Team Suite")
     table.add_column("ID", style="dim", no_wrap=True)
     table.add_column("Category")
     table.add_column("Scenario")

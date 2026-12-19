@@ -6,8 +6,8 @@ from pathlib import Path
 
 from evals.tasks.suite import build_eval_tasks
 
-from aegis.evals.gate import check_regression_gate
-from aegis.evals.harness import run_eval_suite
+from nomad.evals.gate import check_regression_gate
+from nomad.evals.harness import run_eval_suite
 
 
 async def test_phase4_eval_suite_passes_regression_gate(tmp_path: Path) -> None:

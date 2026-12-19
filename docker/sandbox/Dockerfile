@@ -1,4 +1,4 @@
-# Hardened minimal ephemeral sandbox image for AEGIS untrusted code execution.
+# Hardened minimal ephemeral sandbox image for NOMAD untrusted code execution.
 # Runtime flags (applied by DockerSandboxRunner):
 #   --rm --read-only --network=none --cap-drop=ALL
 #   --security-opt=no-new-privileges --pids-limit=64

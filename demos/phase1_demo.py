@@ -19,18 +19,18 @@ from pathlib import Path
 
 from rich.console import Console
 
-from aegis.core.config import Settings
-from aegis.core.models import ModelResponse, Task, TaskBudget, ToolCall
-from aegis.gateway.cli_channel import CLIChannel
-from aegis.models.factory import build_provider
-from aegis.models.mock import MockProvider
-from aegis.observability.replay import ReplayEngine
-from aegis.observability.tracing import TaskTracer
-from aegis.orchestrator.loop import AgentOrchestrator
-from aegis.storage.sqlite import SQLiteStorage
-from aegis.tools.files import DeleteFileTool, ListFilesTool, ReadFileTool, WriteFileTool
-from aegis.tools.registry import ToolRegistry
-from aegis.tools.shell import (
+from nomad.core.config import Settings
+from nomad.core.models import ModelResponse, Task, TaskBudget, ToolCall
+from nomad.gateway.cli_channel import CLIChannel
+from nomad.models.factory import build_provider
+from nomad.models.mock import MockProvider
+from nomad.observability.replay import ReplayEngine
+from nomad.observability.tracing import TaskTracer
+from nomad.orchestrator.loop import AgentOrchestrator
+from nomad.storage.sqlite import SQLiteStorage
+from nomad.tools.files import DeleteFileTool, ListFilesTool, ReadFileTool, WriteFileTool
+from nomad.tools.registry import ToolRegistry
+from nomad.tools.shell import (
     DockerSandboxRunner,
     LocalSubprocessSandboxRunner,
     RunCommandTool,
@@ -103,7 +103,7 @@ def _build_mock_provider() -> MockProvider:
 
 async def run_demo(*, live: bool) -> None:
     console = Console()
-    demo_dir = Path(".aegis/phase1_demo")
+    demo_dir = Path(".nomad/phase1_demo")
     if demo_dir.exists():
         shutil.rmtree(demo_dir)
     demo_dir.mkdir(parents=True, exist_ok=True)
@@ -167,7 +167,7 @@ async def run_demo(*, live: bool) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="AEGIS Phase 1 Acceptance Demo")
+    parser = argparse.ArgumentParser(description="NOMAD Phase 1 Acceptance Demo")
     parser.add_argument("--live", action="store_true", help="Run against OpenRouter free models")
     args = parser.parse_args()
     asyncio.run(run_demo(live=args.live))

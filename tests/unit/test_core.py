@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from aegis.core.config import Settings
-from aegis.core.errors import ConfigError
-from aegis.core.models import BudgetUsage, Task, TaskBudget, TaskStatus
-from aegis.models.factory import build_provider
-from aegis.models.mock import MockProvider
+from nomad.core.config import Settings
+from nomad.core.errors import ConfigError
+from nomad.core.models import BudgetUsage, Task, TaskBudget, TaskStatus
+from nomad.models.factory import build_provider
+from nomad.models.mock import MockProvider
 
 
 def test_settings_defaults_use_openrouter_free() -> None:
@@ -19,13 +19,13 @@ def test_settings_defaults_use_openrouter_free() -> None:
 
 
 def test_build_provider_requires_openrouter_key() -> None:
-    settings = Settings(_env_file=None, AEGIS_PROVIDER="openrouter", OPENROUTER_API_KEY=None)
+    settings = Settings(_env_file=None, NOMAD_PROVIDER="openrouter", OPENROUTER_API_KEY=None)
     with pytest.raises(ConfigError, match="OPENROUTER_API_KEY"):
         build_provider(settings)
 
 
 def test_build_provider_mock() -> None:
-    settings = Settings(_env_file=None, AEGIS_PROVIDER="mock")
+    settings = Settings(_env_file=None, NOMAD_PROVIDER="mock")
     provider = build_provider(settings)
     assert isinstance(provider, MockProvider)
 

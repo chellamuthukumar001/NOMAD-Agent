@@ -20,13 +20,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from evals.tasks.suite import build_eval_tasks  # noqa: E402
 
-from aegis.evals.gate import check_regression_gate  # noqa: E402
-from aegis.evals.harness import run_eval_suite  # noqa: E402
+from nomad.evals.gate import check_regression_gate  # noqa: E402
+from nomad.evals.harness import run_eval_suite  # noqa: E402
 
 
 async def run_demo() -> None:
     console = Console()
-    demo_dir = Path(".aegis/phase4_demo")
+    demo_dir = Path(".nomad/phase4_demo")
     if demo_dir.exists():
         shutil.rmtree(demo_dir)
     demo_dir.mkdir(parents=True, exist_ok=True)
@@ -46,7 +46,7 @@ async def run_demo() -> None:
     )
     console.print(
         "\nRun the full stack:\n"
-        "  - Local API:       uv run aegis serve\n"
+        "  - Local API:       uv run nomad serve\n"
         "  - Dashboard dev:   cd web && npm install && npm run dev\n"
         "  - Docker Compose:  docker compose up --build"
     )

@@ -1,6 +1,6 @@
-# Writing AEGIS Policies
+# Writing NOMAD Policies
 
-Policies live in declarative YAML (default: `policies/default.yaml`) and are validated by `PolicyConfig` in `src/aegis/policy/loader.py`.
+Policies live in declarative YAML (default: `policies/default.yaml`) and are validated by `PolicyConfig` in `src/nomad/policy/loader.py`.
 
 ## Key Sections
 - `default_tier`: Fallback for unregistered tools (`always_ask` or `forbidden`).

@@ -1,10 +1,10 @@
-# Writing AEGIS Tools
+# Writing NOMAD Tools
 
-Every built-in, browser, and MCP tool implements the `Tool` protocol in `src/aegis/tools/protocol.py`:
+Every built-in, browser, and MCP tool implements the `Tool` protocol in `src/nomad/tools/protocol.py`:
 
 ```python
-from aegis.core.models import RiskTier, ToolResult
-from aegis.tools.protocol import ToolContext, ToolSpec
+from nomad.core.models import RiskTier, ToolResult
+from nomad.tools.protocol import ToolContext, ToolSpec
 
 class HelloTool:
     spec = ToolSpec(

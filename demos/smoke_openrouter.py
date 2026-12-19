@@ -12,10 +12,10 @@ import asyncio
 
 from rich.console import Console
 
-from aegis.core.config import Settings
-from aegis.core.errors import ConfigError
-from aegis.core.models import Message
-from aegis.models.factory import build_provider
+from nomad.core.config import Settings
+from nomad.core.errors import ConfigError
+from nomad.core.models import Message
+from nomad.models.factory import build_provider
 
 
 async def main() -> None:
@@ -31,7 +31,7 @@ async def main() -> None:
         f"[cyan]Calling[/cyan] provider={provider.name} model={provider.default_model} ..."
     )
     resp = await provider.generate(
-        [Message(role="user", content="Reply with exactly: AEGIS OPENROUTER OK")]
+        [Message(role="user", content="Reply with exactly: NOMAD OPENROUTER OK")]
     )
     console.print(f"[bold green]Model responded:[/bold green] {resp.content}")
     console.print(

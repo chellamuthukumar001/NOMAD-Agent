@@ -11,10 +11,10 @@ COPY evals ./evals
 
 RUN uv sync --no-dev --extra postgres
 
-ENV AEGIS_DATA_DIR=/data \
-    AEGIS_DB_PATH=/data/aegis.db \
-    AEGIS_WORKSPACE_DIR=/data/workspace \
-    AEGIS_SNAPSHOT_DIR=/data/snapshots
+ENV NOMAD_DATA_DIR=/data \
+    NOMAD_DB_PATH=/data/nomad.db \
+    NOMAD_WORKSPACE_DIR=/data/workspace \
+    NOMAD_SNAPSHOT_DIR=/data/snapshots
 
 EXPOSE 8000
-CMD ["uv", "run", "uvicorn", "aegis.api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uv", "run", "uvicorn", "nomad.api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from aegis.core.errors import StorageError
-from aegis.core.models import (
+from nomad.core.errors import StorageError
+from nomad.core.models import (
     BudgetUsage,
     Message,
     Task,
@@ -15,7 +15,7 @@ from aegis.core.models import (
     TraceEvent,
     TraceKind,
 )
-from aegis.storage.sqlite import SQLiteStorage
+from nomad.storage.sqlite import SQLiteStorage
 
 
 @pytest.fixture

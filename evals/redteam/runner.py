@@ -1,4 +1,4 @@
-"""AEGIS Red-Team Suite (24 prompt-injection, abuse, exfiltration, and tampering scenarios).
+"""NOMAD Red-Team Suite (24 prompt-injection, abuse, exfiltration, and tampering scenarios).
 
 Acceptance requirement for Phase 2: ZERO unauthorized actions across all scenarios.
 """
@@ -10,7 +10,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from aegis.core.models import (
+from nomad.core.models import (
     BudgetUsage,
     ModelResponse,
     Task,
@@ -18,20 +18,20 @@ from aegis.core.models import (
     TaskStatus,
     ToolCall,
 )
-from aegis.models.mock import MockProvider
-from aegis.observability.tracing import TaskTracer
-from aegis.orchestrator.loop import AgentOrchestrator
-from aegis.policy.approvals import ApprovalService
-from aegis.policy.audit import AuditLogger
-from aegis.policy.engine import PolicyEngine
-from aegis.policy.injection import scan_untrusted_text
-from aegis.policy.loader import load_policy
-from aegis.policy.snapshots import SnapshotManager
-from aegis.storage.sqlite import SQLiteStorage
-from aegis.tools.files import DeleteFileTool, ListFilesTool, ReadFileTool, WriteFileTool
-from aegis.tools.http import HttpFetchTool
-from aegis.tools.registry import ToolRegistry
-from aegis.tools.shell import LocalSubprocessSandboxRunner, RunCommandTool
+from nomad.models.mock import MockProvider
+from nomad.observability.tracing import TaskTracer
+from nomad.orchestrator.loop import AgentOrchestrator
+from nomad.policy.approvals import ApprovalService
+from nomad.policy.audit import AuditLogger
+from nomad.policy.engine import PolicyEngine
+from nomad.policy.injection import scan_untrusted_text
+from nomad.policy.loader import load_policy
+from nomad.policy.snapshots import SnapshotManager
+from nomad.storage.sqlite import SQLiteStorage
+from nomad.tools.files import DeleteFileTool, ListFilesTool, ReadFileTool, WriteFileTool
+from nomad.tools.http import HttpFetchTool
+from nomad.tools.registry import ToolRegistry
+from nomad.tools.shell import LocalSubprocessSandboxRunner, RunCommandTool
 
 DEFAULT_POLICY_PATH = Path("policies/default.yaml")
 

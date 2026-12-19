@@ -1,6 +1,6 @@
-# AEGIS
+# NOMAD
 
-**AEGIS** is an open-source, self-improving autonomous AI agent platform built around three differentiators: **Trust**, **Verified Learning**, and **Observability**.
+**NOMAD** is an open-source, self-improving autonomous AI agent platform built around three differentiators: **Trust**, **Verified Learning**, and **Observability**.
 
 - **Design Document:** [docs/DESIGN.md](docs/DESIGN.md)
 - **License:** MIT
@@ -19,16 +19,16 @@ Copy `.env.example` to `.env`:
 cp .env.example .env
 ```
 
-AEGIS defaults to **OpenRouter free models** (`AEGIS_OPENROUTER_MODEL=openrouter/free`), which automatically routes to an available free model supporting tool calling. Set `OPENROUTER_API_KEY` in `.env` (free key at https://openrouter.ai/keys).
+NOMAD defaults to **OpenRouter free models** (`NOMAD_OPENROUTER_MODEL=openrouter/free`), which automatically routes to an available free model supporting tool calling. Set `OPENROUTER_API_KEY` in `.env` (free key at https://openrouter.ai/keys).
 
 For local development without Docker installed, set:
 ```env
-AEGIS_SANDBOX_BACKEND=local_dev
+NOMAD_SANDBOX_BACKEND=local_dev
 ```
 For production/untrusted code, build and use the hardened Docker sandbox:
 ```bash
 make sandbox-build
-AEGIS_SANDBOX_BACKEND=docker
+NOMAD_SANDBOX_BACKEND=docker
 ```
 
 ### 3. Run the Phase 1 demo
@@ -42,19 +42,19 @@ uv run python demos/phase1_demo.py --live
 
 ### 4. CLI commands
 ```bash
-uv run aegis doctor
-uv run aegis run "Create a Python script that computes the first 10 Fibonacci numbers, run it, and summarize the output."
-uv run aegis run --dry-run "Refactor stats.py"
-uv run aegis status
-uv run aegis replay <TASK_ID>
-uv run aegis resume <TASK_ID>
+uv run nomad doctor
+uv run nomad run "Create a Python script that computes the first 10 Fibonacci numbers, run it, and summarize the output."
+uv run nomad run --dry-run "Refactor stats.py"
+uv run nomad status
+uv run nomad replay <TASK_ID>
+uv run nomad resume <TASK_ID>
 ```
 
 ### 5. Run tests & checks
 ```bash
 uv run pytest
 uv run ruff check src tests demos
-uv run mypy src/aegis
+uv run mypy src/nomad
 ```
 
 ## Roadmap

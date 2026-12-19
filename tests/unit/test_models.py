@@ -8,12 +8,12 @@ import httpx
 import pytest
 from pydantic import BaseModel
 
-from aegis.core.errors import ProviderError, StructuredOutputError
-from aegis.core.models import Message, ModelResponse
-from aegis.models.mock import MockProvider
-from aegis.models.openai_compat import OpenAICompatibleProvider
-from aegis.models.pricing import estimate_cost_usd
-from aegis.models.structured import generate_structured
+from nomad.core.errors import ProviderError, StructuredOutputError
+from nomad.core.models import Message, ModelResponse
+from nomad.models.mock import MockProvider
+from nomad.models.openai_compat import OpenAICompatibleProvider
+from nomad.models.pricing import estimate_cost_usd
+from nomad.models.structured import generate_structured
 
 
 def test_pricing_free_models_and_explicit_cost() -> None:
@@ -62,13 +62,13 @@ async def test_openai_compat_openrouter_headers_and_tool_calls() -> None:
             api_key="test-key",
             default_model="openrouter/free",
             provider_name="openrouter",
-            extra_headers={"HTTP-Referer": "https://example.com", "X-Title": "AEGIS"},
+            extra_headers={"HTTP-Referer": "https://example.com", "X-Title": "NOMAD"},
             client=client,
         )
         resp = await provider.generate([Message(role="user", content="write a script")])
 
     assert captured_headers["authorization"] == "Bearer test-key"
-    assert captured_headers["x-title"] == "AEGIS"
+    assert captured_headers["x-title"] == "NOMAD"
     assert resp.model.endswith(":free")
     assert resp.cost_usd == 0.0
     assert len(resp.tool_calls) == 1

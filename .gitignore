@@ -17,8 +17,8 @@ venv/
 .env
 .env.local
 
-# AEGIS runtime state
-.aegis/
+# NOMAD runtime state
+.nomad/
 data/
 workspace/
 *.db

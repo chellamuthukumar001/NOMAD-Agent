@@ -94,7 +94,7 @@ export default function App() {
       <aside className="w-56 border-r border-slate-800 p-4 flex flex-col gap-1">
         <div className="mb-4 px-2">
           <div className="flex items-center justify-between">
-            <h1 className="text-xl font-bold tracking-wider text-emerald-400">AEGIS</h1>
+            <h1 className="text-xl font-bold tracking-wider text-emerald-400">NOMAD</h1>
             <span
               className={`h-2 w-2 rounded-full ${wsLive ? "bg-emerald-400" : "bg-slate-600"}`}
               title={wsLive ? "WebSocket connected" : "WebSocket disconnected"}

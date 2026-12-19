@@ -7,11 +7,11 @@ import json
 
 from rich.console import Console
 
-from aegis.core.models import ModelResponse, PlanStep, Task
-from aegis.core.teams import Permission, TeamAccessControl, TeamRole
-from aegis.models.mock import MockProvider
-from aegis.orchestrator.multi_agent import LLMCritic, LLMPlanner, ParallelWorkerCoordinator
-from aegis.tools.mcp_marketplace import MCPMarketplace, MCPMarketplaceEntry
+from nomad.core.models import ModelResponse, PlanStep, Task
+from nomad.core.teams import Permission, TeamAccessControl, TeamRole
+from nomad.models.mock import MockProvider
+from nomad.orchestrator.multi_agent import LLMCritic, LLMPlanner, ParallelWorkerCoordinator
+from nomad.tools.mcp_marketplace import MCPMarketplace, MCPMarketplaceEntry
 
 
 async def run_demo() -> None:

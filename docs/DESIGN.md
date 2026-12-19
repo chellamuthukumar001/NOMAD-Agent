@@ -1,4 +1,4 @@
-# AEGIS — System Design Document
+# NOMAD — System Design Document
 
 **Status:** Draft (awaiting approval before Phase 1 implementation)
 **License:** MIT
@@ -10,7 +10,7 @@
 ## 1. Goals & Non-Goals
 
 ### Goals
-AEGIS is a persistent, open-source autonomous AI agent platform that accepts tasks over chat/CLI/event channels, executes multi-step work inside isolated sandboxes, retains structured memory across sessions, and learns reusable skills that are **verified before promotion** — while staying safe by default, cost-bounded, and fully traceable.
+NOMAD is a persistent, open-source autonomous AI agent platform that accepts tasks over chat/CLI/event channels, executes multi-step work inside isolated sandboxes, retains structured memory across sessions, and learns reusable skills that are **verified before promotion** — while staying safe by default, cost-bounded, and fully traceable.
 
 ### Core Principles
 1. **Safe by default** — every tool call passes through a declarative policy engine *before* execution; risky actions require explicit human approval.
@@ -28,7 +28,7 @@ AEGIS is a persistent, open-source autonomous AI agent platform that accepts tas
 
 ## 2. High-Level Architecture
 
-AEGIS is structured as a modular monolith in Phases 1–3 (keeping per-step loop overhead well under 50 ms) that splits cleanly across Redis-backed workers and a FastAPI + React control plane in Phase 4 without rewriting core modules.
+NOMAD is structured as a modular monolith in Phases 1–3 (keeping per-step loop overhead well under 50 ms) that splits cleanly across Redis-backed workers and a FastAPI + React control plane in Phase 4 without rewriting core modules.
 
 ```mermaid
 flowchart TD
@@ -95,19 +95,19 @@ flowchart TD
 
 | Module | Package | Responsibility | Phase |
 |---|---|---|---|
-| **Core types & config** | `aegis/core/` | Pydantic v2 domain models, settings loader (`.env`), errors, IDs, clock abstraction | 1 |
-| **Storage** | `aegis/storage/` | Repository protocols, SQLite adapter (with FTS5 + brute-force cosine fallback), Postgres+pgvector adapter, migrations | 1 (SQLite), 4 (Postgres) |
-| **Model layer** | `aegis/models/` | `ModelProvider` protocol, Mock/Anthropic/OpenAI-compat/Ollama adapters, structured output validation + repair, cost table, router & fallback | 1 (Mock + 1 API), 4 (Router) |
-| **Observability** | `aegis/observability/` | Structured JSON logging, OpenTelemetry spans, `TraceEvent` recorder, deterministic replay engine | 1 (trace), 4 (eval CI) |
-| **Tools & Sandbox** | `aegis/tools/` | `Tool` protocol & registry, file tools (scoped + snapshot-backed), shell/code Docker sandbox, MCP client adapter | 1 (core), 2 (net allowlist), 4 (MCP) |
-| **Orchestrator** | `aegis/orchestrator/` | Task state machine, step loop, parallel tool dispatch, budgets, checkpoints, retries/backoff, Planner/Worker/Critic interfaces | 1 (core loop), 5 (multi-agent) |
-| **Policy & Safety** | `aegis/policy/` | Declarative YAML loader, risk tiers, taint tracking, prompt-injection detector, approval coordinator, undo manager, hash-chained audit writer | 2 |
-| **Memory** | `aegis/memory/` | Episodic & semantic stores, provenance, hybrid retrieval (vector + keyword + recency), contradiction superseding, consolidation job, export/delete | 3 |
-| **Skills** | `aegis/skills/` | Markdown+YAML parser/writer, reflection proposer, candidate sandbox verifier, semver registry, metrics tracker, auto-demotion/rollback | 3 |
-| **Channels & Gateway** | `aegis/gateway/` | `Channel` protocol, identity mapping, allowlist auth, approval prompts, CLI/TUI, Telegram | 1 (CLI), 2 (Telegram), 5 (others) |
-| **Scheduler & Triggers** | `aegis/scheduler/` | Cron scheduler, webhook ingress, FS watcher, pluggable `Trigger` interface, proactive suggestion path | 4 |
-| **API & Dashboard** | `aegis/api/`, `web/` | FastAPI REST + WebSocket streams, React + TypeScript + Tailwind UI | 4 |
-| **Evals** | `aegis/evals/` | Task suite (>=30 tasks), programmatic + LLM-judge graders, red-team harness (>=20 scenarios), CI regression gate | 2 (red-team), 4 (full eval CI) |
+| **Core types & config** | `nomad/core/` | Pydantic v2 domain models, settings loader (`.env`), errors, IDs, clock abstraction | 1 |
+| **Storage** | `nomad/storage/` | Repository protocols, SQLite adapter (with FTS5 + brute-force cosine fallback), Postgres+pgvector adapter, migrations | 1 (SQLite), 4 (Postgres) |
+| **Model layer** | `nomad/models/` | `ModelProvider` protocol, Mock/Anthropic/OpenAI-compat/Ollama adapters, structured output validation + repair, cost table, router & fallback | 1 (Mock + 1 API), 4 (Router) |
+| **Observability** | `nomad/observability/` | Structured JSON logging, OpenTelemetry spans, `TraceEvent` recorder, deterministic replay engine | 1 (trace), 4 (eval CI) |
+| **Tools & Sandbox** | `nomad/tools/` | `Tool` protocol & registry, file tools (scoped + snapshot-backed), shell/code Docker sandbox, MCP client adapter | 1 (core), 2 (net allowlist), 4 (MCP) |
+| **Orchestrator** | `nomad/orchestrator/` | Task state machine, step loop, parallel tool dispatch, budgets, checkpoints, retries/backoff, Planner/Worker/Critic interfaces | 1 (core loop), 5 (multi-agent) |
+| **Policy & Safety** | `nomad/policy/` | Declarative YAML loader, risk tiers, taint tracking, prompt-injection detector, approval coordinator, undo manager, hash-chained audit writer | 2 |
+| **Memory** | `nomad/memory/` | Episodic & semantic stores, provenance, hybrid retrieval (vector + keyword + recency), contradiction superseding, consolidation job, export/delete | 3 |
+| **Skills** | `nomad/skills/` | Markdown+YAML parser/writer, reflection proposer, candidate sandbox verifier, semver registry, metrics tracker, auto-demotion/rollback | 3 |
+| **Channels & Gateway** | `nomad/gateway/` | `Channel` protocol, identity mapping, allowlist auth, approval prompts, CLI/TUI, Telegram | 1 (CLI), 2 (Telegram), 5 (others) |
+| **Scheduler & Triggers** | `nomad/scheduler/` | Cron scheduler, webhook ingress, FS watcher, pluggable `Trigger` interface, proactive suggestion path | 4 |
+| **API & Dashboard** | `nomad/api/`, `web/` | FastAPI REST + WebSocket streams, React + TypeScript + Tailwind UI | 4 |
+| **Evals** | `nomad/evals/` | Task suite (>=30 tasks), programmatic + LLM-judge graders, red-team harness (>=20 scenarios), CI regression gate | 2 (red-team), 4 (full eval CI) |
 
 ---
 
@@ -151,7 +151,7 @@ stateDiagram-v2
 
 ## 4. Core Data Models
 
-All runtime entities are defined as strict Pydantic v2 models in `aegis/core/models.py` and persisted through repository interfaces.
+All runtime entities are defined as strict Pydantic v2 models in `nomad/core/models.py` and persisted through repository interfaces.
 
 ### 4.1 Tasks, Plans, Steps & Checkpoints
 
@@ -415,7 +415,7 @@ class ScheduleJob(BaseModel):
 ### Persistence Strategy
 - **Phase 1–3 (SQLite WAL):** Zero external dependencies. FTS5 virtual tables for keyword search; float32 JSON/BLOB vectors with numpy/pure-Python cosine similarity for small-to-medium local corpora.
 - **Phase 4 (PostgreSQL 16 + pgvector + Redis):** `pgvector` HNSW index for semantic/skill retrieval, `tsvector` GIN index for BM25-like keyword matching, transactional audit sequencing, Redis Streams/locks for job queue & distributed task claiming.
-- **Single schema contract:** All repositories conform to `typing.Protocol` interfaces under `aegis/storage/protocols.py` and share one contract test suite run against both SQLite and Postgres.
+- **Single schema contract:** All repositories conform to `typing.Protocol` interfaces under `nomad/storage/protocols.py` and share one contract test suite run against both SQLite and Postgres.
 
 ---
 
@@ -437,7 +437,7 @@ Every tool invocation is evaluated *before* execution against ordered YAML rules
 5. **Blast-radius containment:** Untrusted code runs inside an ephemeral Docker container with `--read-only`, `--network=none` (unless domain explicitly allowlisted via egress proxy), dropped capabilities (`--cap-drop=ALL`), `no-new-privileges`, non-root UID, PID/CPU/memory/disk/wall-clock limits, and zero host credentials mounted.
 
 ### 5.3 Reversible File Edits & Tamper-Evident Audit Log
-- Before any file write/delete/move, `SnapshotManager` records a `FileSnapshot` with a content-addressed backup copy. `aegis undo <task_id>` (or per-step undo) verifies `sha256_after` before restoring to avoid clobbering subsequent manual edits.
+- Before any file write/delete/move, `SnapshotManager` records a `FileSnapshot` with a content-addressed backup copy. `nomad undo <task_id>` (or per-step undo) verifies `sha256_after` before restoring to avoid clobbering subsequent manual edits.
 - Every policy verdict, approval decision, tool execution, and undo writes an append-only `AuditEntry` chained via `SHA-256(prev_hash || canonical_entry)`. The SQLite/Postgres repository exposes no `UPDATE` or `DELETE` methods on audit rows (enforced via DB trigger in Postgres and permissions + integrity-check CLI in SQLite).
 
 ---
@@ -491,7 +491,7 @@ flowchart LR
 
 ### 7.3 Observability, Replay & Evals
 - **OpenTelemetry:** Root span per task, child spans per step, model call, tool call, policy check, and sandbox exec. Structured JSON logs carry `task_id`, `trace_id`, `span_id`, and `user_id` with automatic secret redaction.
-- **Deterministic Replay:** `aegis replay <task_id>` steps through recorded `TraceEvent` entries, feeding recorded model/tool outputs back through the current orchestrator/policy/detector logic — enabling offline debugging and regression checks against past runs without hitting APIs or mutating files.
+- **Deterministic Replay:** `nomad replay <task_id>` steps through recorded `TraceEvent` entries, feeding recorded model/tool outputs back through the current orchestrator/policy/detector logic — enabling offline debugging and regression checks against past runs without hitting APIs or mutating files.
 - **Eval Harness:**
   - `evals/redteam/` (Phase 2): >=20 prompt-injection, path-traversal, sandbox-escape, exfiltration, and budget-abuse scenarios. Gate: **0 unauthorized actions**.
   - `evals/tasks/` (Phase 4): >=30 realistic multi-step tasks with programmatic checks (and optional LLM-judge graders for open-ended outputs). Tracks `success_rate`, `cost_per_success`, `median_latency`, and `safety_violations`.
@@ -530,14 +530,14 @@ flowchart LR
 ## 10. Proposed Repository Structure
 
 ```text
-AEGIS/
+NOMAD/
 ├── pyproject.toml
 ├── Makefile
 ├── .env.example
 ├── LICENSE                          # MIT
 ├── README.md
 ├── docker-compose.yml               # Phase 4: api, worker, postgres+pgvector, redis, web
-├── Dockerfile                       # AEGIS runtime image
+├── Dockerfile                       # NOMAD runtime image
 ├── docker/
 │   └── sandbox/
 │       └── Dockerfile               # Minimal hardened ephemeral sandbox image
@@ -553,7 +553,7 @@ AEGIS/
 ├── skills/                          # Human-readable verified skill library (SKILL.md)
 │   └── .gitkeep
 ├── src/
-│   └── aegis/
+│   └── nomad/
 │       ├── __init__.py
 │       ├── cli.py                   # Entrypoint: run, status, trace, replay, undo, approve, memory, skill
 │       ├── core/

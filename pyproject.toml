@@ -3,13 +3,13 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "aegis-agent"
+name = "nomad-agent"
 version = "0.1.0"
-description = "AEGIS — Trustworthy, self-improving, observable autonomous AI agent platform"
+description = "NOMAD — Trustworthy, self-improving, observable autonomous AI agent platform"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-authors = [{ name = "AEGIS Contributors" }]
+authors = [{ name = "NOMAD Contributors" }]
 dependencies = [
     "pydantic>=2.7,<3",
     "pydantic-settings>=2.3,<3",
@@ -37,10 +37,10 @@ dev = [
 ]
 
 [project.scripts]
-aegis = "aegis.cli:app"
+nomad = "nomad.cli:app"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/aegis"]
+packages = ["src/nomad"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
@@ -59,6 +59,6 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 [tool.mypy]
 python_version = "3.11"
 strict = true
-packages = ["aegis"]
+packages = ["nomad"]
 mypy_path = "src"
 ignore_missing_imports = true

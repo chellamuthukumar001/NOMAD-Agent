@@ -1,4 +1,4 @@
-# AEGIS Default Declarative Security Policy
+# NOMAD Default Declarative Security Policy
 #
 # Risk tiers:
 #   - auto_allow            : Execute immediately without prompting (unless taint-escalated)

@@ -8,18 +8,18 @@ from pathlib import Path
 import httpx
 import pytest
 
-from aegis.core.errors import ConfigError, ToolError
-from aegis.core.models import ApprovalRequest, ModelResponse, PlanStep, RiskTier, Task, UserIdentity
-from aegis.core.teams import Permission, TeamAccessControl, TeamRole
-from aegis.gateway.auth import IdentityAllowlist
-from aegis.gateway.slack_channel import SlackChannel
-from aegis.gateway.voice import VoiceBridge
-from aegis.gateway.whatsapp_channel import WhatsAppChannel
-from aegis.models.mock import MockProvider
-from aegis.orchestrator.multi_agent import LLMCritic, LLMPlanner, ParallelWorkerCoordinator
-from aegis.tools.browser import BrowserObservation, BrowserTool
-from aegis.tools.mcp_marketplace import MCPMarketplace, MCPMarketplaceEntry
-from aegis.tools.protocol import ToolContext
+from nomad.core.errors import ConfigError, ToolError
+from nomad.core.models import ApprovalRequest, ModelResponse, PlanStep, RiskTier, Task, UserIdentity
+from nomad.core.teams import Permission, TeamAccessControl, TeamRole
+from nomad.gateway.auth import IdentityAllowlist
+from nomad.gateway.slack_channel import SlackChannel
+from nomad.gateway.voice import VoiceBridge
+from nomad.gateway.whatsapp_channel import WhatsAppChannel
+from nomad.models.mock import MockProvider
+from nomad.orchestrator.multi_agent import LLMCritic, LLMPlanner, ParallelWorkerCoordinator
+from nomad.tools.browser import BrowserObservation, BrowserTool
+from nomad.tools.mcp_marketplace import MCPMarketplace, MCPMarketplaceEntry
+from nomad.tools.protocol import ToolContext
 
 
 async def test_multi_agent_planner_parallel_workers_and_critic() -> None:

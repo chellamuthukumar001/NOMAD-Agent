@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from aegis.core.errors import BudgetExceededError, InvalidStateTransitionError
-from aegis.core.models import TaskBudget, TaskStatus
-from aegis.observability.logging import redact_data, redact_text
-from aegis.orchestrator.budgets import BudgetEnforcer
-from aegis.orchestrator.state_machine import can_transition, validate_transition
+from nomad.core.errors import BudgetExceededError, InvalidStateTransitionError
+from nomad.core.models import TaskBudget, TaskStatus
+from nomad.observability.logging import redact_data, redact_text
+from nomad.orchestrator.budgets import BudgetEnforcer
+from nomad.orchestrator.state_machine import can_transition, validate_transition
 
 
 def test_state_machine_transitions() -> None:

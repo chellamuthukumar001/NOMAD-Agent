@@ -10,7 +10,7 @@ lint:
 	uv run ruff check src tests demos
 
 typecheck:
-	uv run mypy src/aegis
+	uv run mypy src/nomad
 
 demo:
 	uv run python demos/phase1_demo.py
@@ -19,7 +19,7 @@ demo-live:
 	uv run python demos/phase1_demo.py --live
 
 sandbox-build:
-	docker build -t aegis-sandbox:latest docker/sandbox
+	docker build -t nomad-sandbox:latest docker/sandbox
 
 clean:
-	rm -rf .pytest_cache .mypy_cache .ruff_cache dist build *.egg-info .aegis/tmp
+	rm -rf .pytest_cache .mypy_cache .ruff_cache dist build *.egg-info .nomad/tmp

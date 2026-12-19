@@ -2,16 +2,16 @@ services:
   postgres:
     image: pgvector/pgvector:pg16
     environment:
-      POSTGRES_DB: aegis
-      POSTGRES_USER: aegis
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aegis_dev_only}
+      POSTGRES_DB: nomad
+      POSTGRES_USER: nomad
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nomad_dev_only}
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./src/aegis/storage/migrations/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+      - ./src/nomad/storage/migrations/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U aegis -d aegis"]
+      test: ["CMD-SHELL", "pg_isready -U nomad -d nomad"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -32,15 +32,15 @@ services:
       - path: .env
         required: false
     environment:
-      AEGIS_DATABASE_URL: postgresql://aegis:${POSTGRES_PASSWORD:-aegis_dev_only}@postgres:5432/aegis
-      AEGIS_REDIS_URL: redis://redis:6379/0
-      AEGIS_PROVIDER: ${AEGIS_PROVIDER:-openrouter}
-      AEGIS_OPENROUTER_MODEL: ${AEGIS_OPENROUTER_MODEL:-openrouter/free}
-      AEGIS_SANDBOX_BACKEND: ${AEGIS_SANDBOX_BACKEND:-local_dev}
+      NOMAD_DATABASE_URL: postgresql://nomad:${POSTGRES_PASSWORD:-nomad_dev_only}@postgres:5432/nomad
+      NOMAD_REDIS_URL: redis://redis:6379/0
+      NOMAD_PROVIDER: ${NOMAD_PROVIDER:-openrouter}
+      NOMAD_OPENROUTER_MODEL: ${NOMAD_OPENROUTER_MODEL:-openrouter/free}
+      NOMAD_SANDBOX_BACKEND: ${NOMAD_SANDBOX_BACKEND:-local_dev}
     ports:
       - "8000:8000"
     volumes:
-      - aegis_data:/data
+      - nomad_data:/data
     depends_on:
       postgres:
         condition: service_healthy
@@ -56,4 +56,4 @@ services:
 
 volumes:
   pgdata:
-  aegis_data:
+  nomad_data:

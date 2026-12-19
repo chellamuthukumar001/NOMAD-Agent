@@ -1,4 +1,4 @@
-# Writing AEGIS Skills (`SKILL.md`)
+# Writing NOMAD Skills (`SKILL.md`)
 
 Skills are human-readable **Markdown + YAML frontmatter** files stored under:
 

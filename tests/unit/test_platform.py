@@ -10,21 +10,21 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from aegis.api.app import create_app
-from aegis.core.config import Settings
-from aegis.core.errors import ProviderError
-from aegis.core.models import Message, ModelResponse, RiskTier, ToolCall
-from aegis.models.mock import MockProvider
-from aegis.models.router import ModelRouter, RouteTarget
-from aegis.scheduler.cron import cron_matches
-from aegis.scheduler.fs_watch import FileWatchTrigger
-from aegis.scheduler.protocol import ScheduleJob
-from aegis.scheduler.service import SchedulerManager
-from aegis.scheduler.webhooks import verify_webhook_signature
-from aegis.storage.redis_queue import InMemoryTaskQueue
-from aegis.tools.mcp_client import MCPToolDefinition, load_mcp_tools
-from aegis.tools.protocol import ToolContext
-from aegis.tools.registry import ToolRegistry
+from nomad.api.app import create_app
+from nomad.core.config import Settings
+from nomad.core.errors import ProviderError
+from nomad.core.models import Message, ModelResponse, RiskTier, ToolCall
+from nomad.models.mock import MockProvider
+from nomad.models.router import ModelRouter, RouteTarget
+from nomad.scheduler.cron import cron_matches
+from nomad.scheduler.fs_watch import FileWatchTrigger
+from nomad.scheduler.protocol import ScheduleJob
+from nomad.scheduler.service import SchedulerManager
+from nomad.scheduler.webhooks import verify_webhook_signature
+from nomad.storage.redis_queue import InMemoryTaskQueue
+from nomad.tools.mcp_client import MCPToolDefinition, load_mcp_tools
+from nomad.tools.protocol import ToolContext
+from nomad.tools.registry import ToolRegistry
 
 
 async def test_model_router_fallback_and_circuit_breaker() -> None:
@@ -142,12 +142,12 @@ async def test_cron_scheduler_webhook_and_fs_watch(tmp_path: Path) -> None:
 def test_fastapi_endpoints_and_policy_validation(tmp_path: Path) -> None:
     settings = Settings(
         _env_file=None,
-        AEGIS_DATA_DIR=tmp_path,
-        AEGIS_DB_PATH=tmp_path / "api.db",
-        AEGIS_WORKSPACE_DIR=tmp_path / "ws",
-        AEGIS_SNAPSHOT_DIR=tmp_path / "snaps",
-        AEGIS_SKILLS_DIR=tmp_path / "skills",
-        AEGIS_POLICY_PATH=tmp_path / "policy.yaml",
+        NOMAD_DATA_DIR=tmp_path,
+        NOMAD_DB_PATH=tmp_path / "api.db",
+        NOMAD_WORKSPACE_DIR=tmp_path / "ws",
+        NOMAD_SNAPSHOT_DIR=tmp_path / "snaps",
+        NOMAD_SKILLS_DIR=tmp_path / "skills",
+        NOMAD_POLICY_PATH=tmp_path / "policy.yaml",
     )
     (tmp_path / "policy.yaml").write_text(
         Path("policies/default.yaml").read_text(encoding="utf-8"), encoding="utf-8"
@@ -196,7 +196,7 @@ def test_fastapi_endpoints_and_policy_validation(tmp_path: Path) -> None:
         ok_wh = client.post(
             f"/api/webhooks/{wh_id}",
             content=payload,
-            headers={"Content-Type": "application/json", "X-AEGIS-Signature": sig},
+            headers={"Content-Type": "application/json", "X-NOMAD-Signature": sig},
         )
         assert ok_wh.status_code == 200
         assert ok_wh.json()["accepted"] is True

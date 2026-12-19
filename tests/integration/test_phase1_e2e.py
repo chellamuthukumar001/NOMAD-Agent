@@ -17,8 +17,8 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from aegis.cli import app
-from aegis.core.models import (
+from nomad.cli import app
+from nomad.core.models import (
     Message,
     ModelResponse,
     Task,
@@ -28,14 +28,14 @@ from aegis.core.models import (
     ToolCall,
     TraceKind,
 )
-from aegis.models.mock import MockProvider
-from aegis.observability.replay import ReplayEngine
-from aegis.observability.tracing import TaskTracer
-from aegis.orchestrator.loop import AgentOrchestrator
-from aegis.storage.sqlite import SQLiteStorage
-from aegis.tools.files import DeleteFileTool, ListFilesTool, ReadFileTool, WriteFileTool
-from aegis.tools.registry import ToolRegistry
-from aegis.tools.shell import LocalSubprocessSandboxRunner, RunCommandTool
+from nomad.models.mock import MockProvider
+from nomad.observability.replay import ReplayEngine
+from nomad.observability.tracing import TaskTracer
+from nomad.orchestrator.loop import AgentOrchestrator
+from nomad.storage.sqlite import SQLiteStorage
+from nomad.tools.files import DeleteFileTool, ListFilesTool, ReadFileTool, WriteFileTool
+from nomad.tools.registry import ToolRegistry
+from nomad.tools.shell import LocalSubprocessSandboxRunner, RunCommandTool
 
 
 def _make_registry() -> ToolRegistry:
@@ -49,7 +49,7 @@ def _make_registry() -> ToolRegistry:
 
 
 async def test_phase1_multistep_task_trace_and_replay(tmp_path: Path) -> None:
-    storage = SQLiteStorage(tmp_path / "aegis.db")
+    storage = SQLiteStorage(tmp_path / "nomad.db")
     await storage.init()
     try:
         provider = MockProvider(
@@ -239,11 +239,11 @@ async def test_resume_from_checkpoint(tmp_path: Path) -> None:
 def test_cli_doctor_and_dry_run(tmp_path: Path, monkeypatch) -> None:
     import logging
 
-    monkeypatch.setenv("AEGIS_PROVIDER", "mock")
-    monkeypatch.setenv("AEGIS_SANDBOX_BACKEND", "local_dev")
-    monkeypatch.setenv("AEGIS_DB_PATH", str(tmp_path / "cli.db"))
-    monkeypatch.setenv("AEGIS_WORKSPACE_DIR", str(tmp_path / "ws"))
-    monkeypatch.setenv("AEGIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("NOMAD_PROVIDER", "mock")
+    monkeypatch.setenv("NOMAD_SANDBOX_BACKEND", "local_dev")
+    monkeypatch.setenv("NOMAD_DB_PATH", str(tmp_path / "cli.db"))
+    monkeypatch.setenv("NOMAD_WORKSPACE_DIR", str(tmp_path / "ws"))
+    monkeypatch.setenv("NOMAD_DATA_DIR", str(tmp_path))
 
     root_logger = logging.getLogger()
     saved_handlers = list(root_logger.handlers)

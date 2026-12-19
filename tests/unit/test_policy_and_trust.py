@@ -7,8 +7,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from aegis.core.errors import ToolError, UnauthorizedSenderError
-from aegis.core.models import (
+from nomad.core.errors import ToolError, UnauthorizedSenderError
+from nomad.core.models import (
     ApprovalRequest,
     BudgetUsage,
     RiskTier,
@@ -17,16 +17,16 @@ from aegis.core.models import (
     ToolCall,
     UserIdentity,
 )
-from aegis.gateway.auth import IdentityAllowlist
-from aegis.gateway.telegram_channel import TelegramChannel
-from aegis.policy.audit import AuditLogger
-from aegis.policy.engine import PolicyEngine
-from aegis.policy.injection import frame_untrusted_data, scan_untrusted_text
-from aegis.policy.loader import NetworkPolicy, PolicyConfig, ToolPolicyRule, load_policy
-from aegis.policy.snapshots import SnapshotManager
-from aegis.storage.sqlite import SQLiteStorage
-from aegis.tools.http import HttpFetchTool
-from aegis.tools.protocol import ToolContext
+from nomad.gateway.auth import IdentityAllowlist
+from nomad.gateway.telegram_channel import TelegramChannel
+from nomad.policy.audit import AuditLogger
+from nomad.policy.engine import PolicyEngine
+from nomad.policy.injection import frame_untrusted_data, scan_untrusted_text
+from nomad.policy.loader import NetworkPolicy, PolicyConfig, ToolPolicyRule, load_policy
+from nomad.policy.snapshots import SnapshotManager
+from nomad.storage.sqlite import SQLiteStorage
+from nomad.tools.http import HttpFetchTool
+from nomad.tools.protocol import ToolContext
 
 
 def test_load_default_policy_valid() -> None:

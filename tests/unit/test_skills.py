@@ -4,18 +4,18 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from aegis.core.models import SkillStatus, Task, TaskStatus, TraceEvent, TraceKind
-from aegis.policy.audit import AuditLogger
-from aegis.skills.format import (
+from nomad.core.models import SkillStatus, Task, TaskStatus, TraceEvent, TraceKind
+from nomad.policy.audit import AuditLogger
+from nomad.skills.format import (
     SkillDocument,
     SkillFrontmatter,
     SkillTestCase,
     parse_skill_markdown,
 )
-from aegis.skills.proposer import SkillProposer
-from aegis.skills.registry import SkillRegistry
-from aegis.skills.verifier import SkillVerifier
-from aegis.storage.sqlite import SQLiteStorage
+from nomad.skills.proposer import SkillProposer
+from nomad.skills.registry import SkillRegistry
+from nomad.skills.verifier import SkillVerifier
+from nomad.storage.sqlite import SQLiteStorage
 
 
 def test_skill_markdown_yaml_roundtrip() -> None:

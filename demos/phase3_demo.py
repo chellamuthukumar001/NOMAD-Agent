@@ -20,19 +20,19 @@ from pathlib import Path
 from rich.console import Console
 from rich.table import Table
 
-from aegis.core.models import Message, ModelResponse, Task, TaskStatus, ToolCall
-from aegis.memory.retrieval import MemoryRetriever
-from aegis.memory.semantic import SemanticStore
-from aegis.models.mock import MockProvider
-from aegis.observability.tracing import TaskTracer
-from aegis.orchestrator.loop import AgentOrchestrator
-from aegis.policy.audit import AuditLogger
-from aegis.skills.format import SkillDocument, SkillFrontmatter, SkillTestCase
-from aegis.skills.registry import SkillRegistry
-from aegis.skills.verifier import SkillVerifier
-from aegis.storage.sqlite import SQLiteStorage
-from aegis.tools.files import WriteFileTool
-from aegis.tools.registry import ToolRegistry
+from nomad.core.models import Message, ModelResponse, Task, TaskStatus, ToolCall
+from nomad.memory.retrieval import MemoryRetriever
+from nomad.memory.semantic import SemanticStore
+from nomad.models.mock import MockProvider
+from nomad.observability.tracing import TaskTracer
+from nomad.orchestrator.loop import AgentOrchestrator
+from nomad.policy.audit import AuditLogger
+from nomad.skills.format import SkillDocument, SkillFrontmatter, SkillTestCase
+from nomad.skills.registry import SkillRegistry
+from nomad.skills.verifier import SkillVerifier
+from nomad.storage.sqlite import SQLiteStorage
+from nomad.tools.files import WriteFileTool
+from nomad.tools.registry import ToolRegistry
 
 
 def _responder(messages: list[Message], _tools: object) -> ModelResponse:
@@ -77,7 +77,7 @@ def _responder(messages: list[Message], _tools: object) -> ModelResponse:
 
 async def run_demo() -> None:
     console = Console()
-    demo_dir = Path(".aegis/phase3_demo")
+    demo_dir = Path(".nomad/phase3_demo")
     if demo_dir.exists():
         shutil.rmtree(demo_dir)
     demo_dir.mkdir(parents=True, exist_ok=True)

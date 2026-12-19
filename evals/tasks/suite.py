@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from aegis.core.models import ToolCall
-from aegis.evals.harness import EvalTaskSpec
+from nomad.core.models import ToolCall
+from nomad.evals.harness import EvalTaskSpec
 
 
 def build_eval_tasks() -> list[EvalTaskSpec]:

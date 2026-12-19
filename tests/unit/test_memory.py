@@ -4,16 +4,16 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from aegis.core.ids import utc_now
-from aegis.core.models import EpisodicMemory
-from aegis.memory.consolidation import MemoryConsolidator
-from aegis.memory.embeddings import LocalHashEmbedder
-from aegis.memory.episodic import EpisodicStore
-from aegis.memory.privacy import MemoryPrivacyService
-from aegis.memory.retrieval import MemoryRetriever
-from aegis.memory.semantic import SemanticStore
-from aegis.policy.audit import AuditLogger
-from aegis.storage.sqlite import SQLiteStorage
+from nomad.core.ids import utc_now
+from nomad.core.models import EpisodicMemory
+from nomad.memory.consolidation import MemoryConsolidator
+from nomad.memory.embeddings import LocalHashEmbedder
+from nomad.memory.episodic import EpisodicStore
+from nomad.memory.privacy import MemoryPrivacyService
+from nomad.memory.retrieval import MemoryRetriever
+from nomad.memory.semantic import SemanticStore
+from nomad.policy.audit import AuditLogger
+from nomad.storage.sqlite import SQLiteStorage
 
 
 async def test_semantic_contradiction_supersedes_with_history(tmp_path) -> None:
@@ -59,7 +59,7 @@ async def test_hybrid_retrieval_isolation_and_token_budget(tmp_path) -> None:
         ep = EpisodicStore(storage)
         await sem.remember(
             user_id="alice",
-            subject="project.aegis",
+            subject="project.nomad",
             predicate="uses",
             object_value="SQLite WAL mode for local persistence",
         )
@@ -72,7 +72,7 @@ async def test_hybrid_retrieval_isolation_and_token_budget(tmp_path) -> None:
         # Bob's memory must never leak into Alice's retrieval.
         await sem.remember(
             user_id="bob",
-            subject="project.aegis",
+            subject="project.nomad",
             predicate="secret",
             object_value="BOB_PRIVATE_SQLITE_NOTE",
         )

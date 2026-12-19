@@ -6,19 +6,19 @@ from pathlib import Path
 
 import pytest
 
-from aegis.core.errors import ToolError
-from aegis.core.ids import new_id
-from aegis.core.models import ToolCall
-from aegis.tools.files import (
+from nomad.core.errors import ToolError
+from nomad.core.ids import new_id
+from nomad.core.models import ToolCall
+from nomad.tools.files import (
     DeleteFileTool,
     ListFilesTool,
     ReadFileTool,
     WriteFileTool,
     resolve_scoped_path,
 )
-from aegis.tools.protocol import ToolContext
-from aegis.tools.registry import ToolRegistry
-from aegis.tools.shell import DockerSandboxRunner, LocalSubprocessSandboxRunner, RunCommandTool
+from nomad.tools.protocol import ToolContext
+from nomad.tools.registry import ToolRegistry
+from nomad.tools.shell import DockerSandboxRunner, LocalSubprocessSandboxRunner, RunCommandTool
 
 
 def test_resolve_scoped_path_blocks_escape(tmp_path: Path) -> None:
@@ -66,7 +66,7 @@ async def test_file_tools_round_trip(tmp_path: Path) -> None:
 
 def test_docker_sandbox_flags_are_hardened(tmp_path: Path) -> None:
     runner = DockerSandboxRunner(
-        image="aegis-sandbox:latest",
+        image="nomad-sandbox:latest",
         memory_limit="128m",
         cpu_limit=0.5,
         pids_limit=32,
