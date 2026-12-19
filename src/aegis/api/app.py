@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 import yaml
@@ -14,24 +15,44 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from aegis.core.config import Settings
-from aegis.core.models import Task, TaskBudget
+from aegis.core.errors import ConfigError
+from aegis.core.ids import utc_now
+from aegis.core.models import ApprovalRequest, SkillStatus, Task, TaskBudget
+from aegis.memory.retrieval import MemoryRetriever
 from aegis.memory.semantic import SemanticStore
+from aegis.models.factory import build_provider
+from aegis.models.protocol import ModelProvider
 from aegis.observability.replay import ReplayEngine
+from aegis.observability.tracing import TaskTracer
+from aegis.orchestrator.loop import AgentOrchestrator
+from aegis.policy.approvals import ApprovalDecisionKind, ApprovalService
 from aegis.policy.audit import AuditLogger
+from aegis.policy.engine import PolicyEngine
 from aegis.policy.loader import PolicyConfig, load_policy
+from aegis.policy.snapshots import SnapshotManager
 from aegis.scheduler.protocol import ScheduleJob
 from aegis.scheduler.service import SchedulerManager
 from aegis.scheduler.webhooks import build_webhook_event, verify_webhook_signature
 from aegis.skills.registry import SkillRegistry
 from aegis.storage.sqlite import SQLiteStorage
+from aegis.tools.files import DeleteFileTool, ListFilesTool, ReadFileTool, WriteFileTool
+from aegis.tools.http import HttpFetchTool
+from aegis.tools.registry import ToolRegistry
+from aegis.tools.shell import RunCommandTool, build_sandbox_runner
 
 
 class CreateTaskBody(BaseModel):
     goal: str = Field(min_length=1)
     user_id: str | None = None
     dry_run: bool = False
+    execute: bool = False
     max_steps: int | None = None
     max_cost_usd: float | None = None
+
+
+class DecideApprovalBody(BaseModel):
+    decision: Literal["approve_once", "approve_session", "deny"]
+    decided_by: str | None = None
 
 
 class CreateMemoryBody(BaseModel):
@@ -55,13 +76,31 @@ class CreateScheduleBody(BaseModel):
     user_id: str | None = None
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def _build_default_tools(settings: Settings) -> ToolRegistry:
+    reg = ToolRegistry()
+    reg.register(ReadFileTool())
+    reg.register(WriteFileTool())
+    reg.register(ListFilesTool())
+    reg.register(DeleteFileTool())
+    reg.register(HttpFetchTool())
+    runner = build_sandbox_runner(settings)
+    reg.register(RunCommandTool(runner, timeout_s=settings.sandbox_timeout_s))
+    return reg
+
+
+def create_app(
+    settings: Settings | None = None,
+    *,
+    provider: ModelProvider | None = None,
+) -> FastAPI:
     """App factory used by uvicorn and FastAPI TestClient."""
     cfg = settings or Settings()
     cfg.ensure_dirs()
     storage = SQLiteStorage(cfg.db_path)
     scheduler = SchedulerManager()
     ws_clients: set[WebSocket] = set()
+    pending_approvals: dict[UUID, asyncio.Future[ApprovalDecisionKind]] = {}
+    running_tasks: dict[UUID, asyncio.Task[None]] = {}
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -69,6 +108,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             yield
         finally:
+            for bg in list(running_tasks.values()):
+                bg.cancel()
             await storage.close()
 
     app = FastAPI(title="AEGIS API", version="0.1.0", lifespan=lifespan)
@@ -81,6 +122,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = cfg
     app.state.storage = storage
     app.state.scheduler = scheduler
+    app.state.pending_approvals = pending_approvals
 
     async def broadcast(event: dict[str, Any]) -> None:
         stale: list[WebSocket] = []
@@ -91,6 +133,67 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 stale.append(ws)
         for ws in stale:
             ws_clients.discard(ws)
+
+    async def web_approval_handler(req: ApprovalRequest) -> ApprovalDecisionKind:
+        loop = asyncio.get_running_loop()
+        fut: asyncio.Future[ApprovalDecisionKind] = loop.create_future()
+        pending_approvals[req.id] = fut
+        await broadcast(
+            {
+                "type": "approval.requested",
+                "approval": req.model_dump(mode="json"),
+            }
+        )
+        try:
+            return await asyncio.wait_for(fut, timeout=cfg.approval_timeout_s)
+        except TimeoutError:
+            return "expired"
+        finally:
+            pending_approvals.pop(req.id, None)
+
+    def _build_orchestrator() -> AgentOrchestrator:
+        resolved_provider = provider if provider is not None else build_provider(cfg)
+        policy = PolicyEngine(load_policy(cfg.policy_path))
+        audit = AuditLogger(storage)
+        approvals = ApprovalService(storage, audit, timeout_s=cfg.approval_timeout_s)
+        snapshots = SnapshotManager(storage, cfg.snapshot_dir)
+        return AgentOrchestrator(
+            storage=storage,
+            provider=resolved_provider,
+            tools=_build_default_tools(cfg),
+            tracer=TaskTracer(storage, otel_enabled=cfg.otel_enabled),
+            workspace_dir=cfg.workspace_dir,
+            policy=policy,
+            audit=audit,
+            approvals=approvals,
+            snapshots=snapshots,
+            approval_handler=web_approval_handler,
+            memory_retriever=MemoryRetriever(storage),
+            skill_registry=SkillRegistry(storage, cfg.skills_dir, audit=audit),
+        )
+
+    async def _run_in_background(task: Task, *, resume: bool) -> None:
+        async def on_event(ev: str, payload: dict[str, Any]) -> None:
+            await broadcast(
+                {"type": f"task.{ev}", "task_id": str(task.id), "payload": payload}
+            )
+
+        try:
+            orch = _build_orchestrator()
+            if resume:
+                await orch.resume_task(task.id, on_event=on_event)
+            else:
+                await orch.run_task(task, on_event=on_event)
+        except Exception as exc:
+            await broadcast(
+                {
+                    "type": "task.error",
+                    "task_id": str(task.id),
+                    "error": f"{type(exc).__name__}: {exc}",
+                }
+            )
+        finally:
+            running_tasks.pop(task.id, None)
 
     @app.get("/health")
     async def health() -> dict[str, str]:
@@ -120,10 +223,36 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 ),
             ),
         )
+        if body.execute:
+            try:
+                _build_orchestrator()
+            except ConfigError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            running_tasks[task.id] = asyncio.create_task(
+                _run_in_background(task, resume=False)
+            )
+            payload = task.model_dump(mode="json")
+            await broadcast({"type": "task.created", "task": payload})
+            return payload
+
         await storage.create_task(task)
         payload = task.model_dump(mode="json")
         await broadcast({"type": "task.created", "task": payload})
         return payload
+
+    @app.post("/api/tasks/{task_id}/run")
+    async def run_existing_task(task_id: UUID) -> dict[str, Any]:
+        task = await storage.get_task(task_id)
+        if task is None:
+            raise HTTPException(status_code=404, detail="Task not found")
+        if task_id in running_tasks:
+            raise HTTPException(status_code=409, detail="Task is already running")
+        try:
+            _build_orchestrator()
+        except ConfigError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        running_tasks[task.id] = asyncio.create_task(_run_in_background(task, resume=True))
+        return {"started": True, "task_id": str(task.id)}
 
     @app.get("/api/tasks/{task_id}")
     async def get_task(task_id: UUID) -> dict[str, Any]:
@@ -163,11 +292,50 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ],
         }
 
-    # --- Approvals ---
+    # --- Interactive Approvals ---
     @app.get("/api/approvals")
     async def list_approvals(status: str | None = None) -> list[dict[str, Any]]:
         reqs = await storage.list_approvals(status=status)
         return [r.model_dump(mode="json") for r in reqs]
+
+    @app.post("/api/approvals/{approval_id}/decide")
+    async def decide_approval(approval_id: UUID, body: DecideApprovalBody) -> dict[str, Any]:
+        fut = pending_approvals.get(approval_id)
+        if fut is not None and not fut.done():
+            fut.set_result(body.decision)
+            await broadcast(
+                {
+                    "type": "approval.decided",
+                    "approval_id": str(approval_id),
+                    "decision": body.decision,
+                }
+            )
+            return {"resolved": True, "live": True, "decision": body.decision}
+
+        # Fallback: update persisted pending record if no live waiter is attached.
+        existing = [r for r in await storage.list_approvals() if r.id == approval_id]
+        if not existing:
+            raise HTTPException(status_code=404, detail="Approval request not found")
+        req = existing[0]
+        if req.status != "pending":
+            raise HTTPException(status_code=409, detail=f"Approval already {req.status}")
+        req.status = "denied" if body.decision == "deny" else "approved"
+        req.scope = "session" if body.decision == "approve_session" else "once"
+        req.decided_by = body.decided_by or cfg.default_user_id
+        req.decided_at = utc_now()
+        await storage.update_approval(req)
+        await AuditLogger(storage).append(
+            event_type="approval.decided",
+            user_id=req.decided_by,
+            task_id=req.task_id,
+            payload={
+                "approval_id": str(req.id),
+                "tool_name": req.tool_name,
+                "status": req.status,
+                "scope": req.scope,
+            },
+        )
+        return {"resolved": True, "live": False, "decision": body.decision}
 
     # --- Skills ---
     @app.get("/api/skills")
@@ -175,6 +343,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         reg = SkillRegistry(storage, cfg.skills_dir)
         skills = await reg.list_all()
         return [s.model_dump(mode="json") for s in skills]
+
+    @app.post("/api/skills/{slug}/{version}/demote")
+    async def demote_skill(slug: str, version: str) -> dict[str, Any]:
+        rec = await storage.get_skill(slug, version)
+        if rec is None:
+            raise HTTPException(status_code=404, detail="Skill not found")
+        rec.status = SkillStatus.DEMOTED
+        rec.updated_at = utc_now()
+        await storage.upsert_skill(rec)
+        await AuditLogger(storage).append(
+            event_type="skill.manual_demote",
+            user_id=cfg.default_user_id,
+            payload={"slug": slug, "version": version},
+        )
+        return rec.model_dump(mode="json")
 
     # --- Memory ---
     @app.get("/api/memory")
