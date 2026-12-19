@@ -33,4 +33,4 @@ services:
       - key: NOMAD_SNAPSHOT_DIR
         value: /data/snapshots
       - key: NOMAD_SKILLS_DIR
-        value: /data/skills
+        value: /app/skills
