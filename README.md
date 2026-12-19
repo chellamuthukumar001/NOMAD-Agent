@@ -4,7 +4,7 @@
 
 - **Design Document:** [docs/DESIGN.md](docs/DESIGN.md)
 - **License:** MIT
-- **Status:** Phase 1 (Core) complete
+- **Status:** Phases 1–4 complete (Core · Trust · Learning · Platform)
 
 ## Quickstart
 
