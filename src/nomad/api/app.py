@@ -241,20 +241,18 @@ def create_app(
                 ),
             ),
         )
+        await storage.create_task(task)
+        payload = task.model_dump(mode="json")
+
         if body.execute:
             try:
                 _build_orchestrator()
             except ConfigError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
             running_tasks[task.id] = asyncio.create_task(
-                _run_in_background(task, resume=False)
+                _run_in_background(task, resume=True)
             )
-            payload = task.model_dump(mode="json")
-            await broadcast({"type": "task.created", "task": payload})
-            return payload
 
-        await storage.create_task(task)
-        payload = task.model_dump(mode="json")
         await broadcast({"type": "task.created", "task": payload})
         return payload
 

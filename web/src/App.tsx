@@ -73,7 +73,9 @@ export default function App() {
   const [wsLive, setWsLive] = useState(false);
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [inspectorOpen, setInspectorOpen] = useState(
+    () => typeof window === "undefined" || window.innerWidth >= 1024
+  );
   const [traceExpanded, setTraceExpanded] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>("approvals");
@@ -118,17 +120,36 @@ export default function App() {
     void refreshReplay(activeId);
   }, [activeId, refreshReplay]);
 
-  // WebSocket live updates
+  // WebSocket live updates with automatic reconnect
   useEffect(() => {
-    const proto = window.location.protocol === "https:" ? "wss" : "ws";
-    const ws = new WebSocket(`${proto}://${window.location.host}/ws/events`);
-    ws.onopen = () => setWsLive(true);
-    ws.onclose = () => setWsLive(false);
-    ws.onmessage = () => {
-      void refreshAll();
-      if (activeId) void refreshReplay(activeId);
+    let closed = false;
+    let ws: WebSocket | null = null;
+    let retryTimer: number | null = null;
+
+    const connect = () => {
+      if (closed) return;
+      const proto = window.location.protocol === "https:" ? "wss" : "ws";
+      ws = new WebSocket(`${proto}://${window.location.host}/ws/events`);
+      ws.onopen = () => setWsLive(true);
+      ws.onmessage = () => {
+        void refreshAll();
+        if (activeId) void refreshReplay(activeId);
+      };
+      ws.onclose = () => {
+        setWsLive(false);
+        if (!closed) {
+          retryTimer = window.setTimeout(connect, 2000);
+        }
+      };
+      ws.onerror = () => ws?.close();
     };
-    return () => ws.close();
+
+    connect();
+    return () => {
+      closed = true;
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      ws?.close();
+    };
   }, [activeId, refreshAll, refreshReplay]);
 
   // Gentle poll while an active task is still executing
@@ -163,6 +184,7 @@ export default function App() {
       });
       setPrompt("");
       if (textareaRef.current) textareaRef.current.style.height = "auto";
+      setTasks((prev) => [created, ...prev.filter((t) => t.id !== created.id)]);
       setActiveId(created.id);
       setTraceExpanded(true);
       await refreshAll();
@@ -658,22 +680,30 @@ export default function App() {
         </div>
       </main>
 
-      {/* === RIGHT INSPECTOR RAIL (Hermes-style live telemetry) === */}
+      {/* === RIGHT INSPECTOR RAIL (Hermes-style live telemetry, responsive drawer on <lg) === */}
       {inspectorOpen && (
-        <aside className="hidden w-[290px] shrink-0 flex-col border-l border-white/[0.06] bg-[#0a0e18] lg:flex">
+        <aside className="fixed inset-y-0 right-0 z-40 flex w-[290px] shrink-0 flex-col border-l border-white/[0.08] bg-[#0a0e18] shadow-2xl lg:static lg:shadow-none">
           <div className="flex h-12 items-center justify-between border-b border-white/[0.05] px-4">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
               Live Telemetry
             </span>
-            <button
-              onClick={() => {
-                void refreshAll();
-                if (activeId) void refreshReplay(activeId);
-              }}
-              className="text-[11px] text-orange-400 hover:underline"
-            >
-              Refresh
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => {
+                  void refreshAll();
+                  if (activeId) void refreshReplay(activeId);
+                }}
+                className="text-[11px] text-orange-400 hover:underline"
+              >
+                Refresh
+              </button>
+              <button
+                onClick={() => setInspectorOpen(false)}
+                className="text-[11px] text-slate-400 hover:text-white lg:hidden"
+              >
+                Close
+              </button>
+            </div>
           </div>
           <div className="flex-1 space-y-4 overflow-y-auto p-4 text-xs">
             {/* System summary */}
