@@ -83,6 +83,7 @@ class Settings(BaseSettings):
     # --- Policy & Trust (Phase 2) ---
     policy_path: Path = Field(default=Path("policies/default.yaml"), alias="AEGIS_POLICY_PATH")
     snapshot_dir: Path = Field(default=Path(".aegis/snapshots"), alias="AEGIS_SNAPSHOT_DIR")
+    skills_dir: Path = Field(default=Path("skills"), alias="AEGIS_SKILLS_DIR")
     approval_timeout_s: float = Field(default=300.0, gt=0, alias="AEGIS_APPROVAL_TIMEOUT_S")
 
     # --- Telegram channel (Phase 2, optional) ---
@@ -98,6 +99,7 @@ class Settings(BaseSettings):
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.workspace_dir.mkdir(parents=True, exist_ok=True)
         self.snapshot_dir.mkdir(parents=True, exist_ok=True)
+        self.skills_dir.mkdir(parents=True, exist_ok=True)
 
     def parsed_telegram_allowlist(self) -> set[str]:
         """Return allowlisted Telegram numeric user IDs parsed from CSV env var."""

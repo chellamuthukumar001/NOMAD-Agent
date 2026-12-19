@@ -286,3 +286,84 @@ class UserIdentity(BaseModel):
     display_name: str | None = None
     allowed: bool = False
     created_at: datetime = Field(default_factory=utc_now)
+
+
+class EpisodicMemory(BaseModel):
+    """Summary of what happened during a past task."""
+
+    id: UUID = Field(default_factory=new_id)
+    user_id: str
+    task_id: UUID | None = None
+    summary: str
+    key_events: list[str] = Field(default_factory=list)
+    outcome: Literal["success", "partial", "failure"] = "success"
+    embedding: list[float] | None = None
+    importance: float = Field(default=0.5, ge=0.0, le=1.0)
+    consolidated_into: UUID | None = None
+    access_count: int = Field(default=0, ge=0)
+    last_accessed_at: datetime | None = None
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class SemanticMemory(BaseModel):
+    """Durable fact or preference with provenance and superseding history."""
+
+    id: UUID = Field(default_factory=new_id)
+    user_id: str
+    subject: str
+    predicate: str
+    object_value: str
+    confidence: float = Field(default=0.8, ge=0.0, le=1.0)
+    provenance_task_id: UUID | None = None
+    provenance_excerpt: str = ""
+    embedding: list[float] | None = None
+    status: Literal["active", "superseded", "deleted"] = "active"
+    superseded_by: UUID | None = None
+    valid_from: datetime = Field(default_factory=utc_now)
+    valid_until: datetime | None = None
+    last_accessed_at: datetime | None = None
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class SkillStatus(StrEnum):
+    """Lifecycle states for procedural skills."""
+
+    CANDIDATE = "candidate"
+    VERIFYING = "verifying"
+    ACTIVE = "active"
+    DEMOTED = "demoted"
+    RETIRED = "retired"
+
+
+class SkillMetrics(BaseModel):
+    """Rolling runtime metrics tracked per skill version."""
+
+    total_uses: int = Field(default=0, ge=0)
+    successes: int = Field(default=0, ge=0)
+    recent_outcomes: list[bool] = Field(default_factory=list)
+    rolling_success_rate: float = Field(default=0.0, ge=0.0, le=1.0)
+    avg_cost_usd: float = Field(default=0.0, ge=0.0)
+    avg_latency_ms: float = Field(default=0.0, ge=0.0)
+    last_used_at: datetime | None = None
+    failure_patterns: list[str] = Field(default_factory=list)
+
+
+class SkillRecord(BaseModel):
+    """DB index record for a versioned Markdown+YAML skill."""
+
+    id: UUID = Field(default_factory=new_id)
+    slug: str
+    version: str
+    status: SkillStatus = SkillStatus.CANDIDATE
+    file_path: str
+    content_hash: str
+    trigger_description: str
+    required_tools: list[str] = Field(default_factory=list)
+    parameters: dict[str, Any] = Field(default_factory=dict)
+    source_task_id: UUID | None = None
+    parent_version: str | None = None
+    verification_score: float | None = None
+    metrics: SkillMetrics = Field(default_factory=SkillMetrics)
+    embedding: list[float] | None = None
+    created_at: datetime = Field(default_factory=utc_now)
+    updated_at: datetime = Field(default_factory=utc_now)

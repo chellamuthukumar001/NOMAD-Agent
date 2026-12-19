@@ -14,10 +14,15 @@ from aegis.core.models import (
     ApprovalRequest,
     AuditEntry,
     BudgetUsage,
+    EpisodicMemory,
     FileSnapshot,
     Message,
     PlanStep,
     RiskTier,
+    SemanticMemory,
+    SkillMetrics,
+    SkillRecord,
+    SkillStatus,
     TaintTag,
     Task,
     TaskBudget,
@@ -149,6 +154,66 @@ CREATE TABLE IF NOT EXISTS file_snapshots (
 );
 
 CREATE INDEX IF NOT EXISTS idx_snapshots_task_step ON file_snapshots(task_id, step_seq DESC);
+
+CREATE TABLE IF NOT EXISTS episodic_memories (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    task_id TEXT,
+    summary TEXT NOT NULL,
+    key_events_json TEXT NOT NULL,
+    outcome TEXT NOT NULL,
+    embedding_json TEXT,
+    importance REAL NOT NULL,
+    consolidated_into TEXT,
+    access_count INTEGER NOT NULL,
+    last_accessed_at TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_episodic_user ON episodic_memories(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS semantic_memories (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    predicate TEXT NOT NULL,
+    object_value TEXT NOT NULL,
+    confidence REAL NOT NULL,
+    provenance_task_id TEXT,
+    provenance_excerpt TEXT NOT NULL,
+    embedding_json TEXT,
+    status TEXT NOT NULL,
+    superseded_by TEXT,
+    valid_from TEXT NOT NULL,
+    valid_until TEXT,
+    last_accessed_at TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_semantic_user_status ON semantic_memories(user_id, status);
+CREATE INDEX IF NOT EXISTS idx_semantic_spo ON semantic_memories(user_id, subject, predicate);
+
+CREATE TABLE IF NOT EXISTS skills (
+    id TEXT PRIMARY KEY,
+    slug TEXT NOT NULL,
+    version TEXT NOT NULL,
+    status TEXT NOT NULL,
+    file_path TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    trigger_description TEXT NOT NULL,
+    required_tools_json TEXT NOT NULL,
+    parameters_json TEXT NOT NULL,
+    source_task_id TEXT,
+    parent_version TEXT,
+    verification_score REAL,
+    metrics_json TEXT NOT NULL,
+    embedding_json TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(slug, version)
+);
+
+CREATE INDEX IF NOT EXISTS idx_skills_status ON skills(status);
 """
 
 
@@ -631,6 +696,326 @@ class SQLiteStorage:
             ).fetchall()
         return [_row_to_snapshot(row) for row in rows]
 
+    # --- Episodic memory ---
+    async def create_episodic(self, mem: EpisodicMemory) -> EpisodicMemory:
+        return await asyncio.to_thread(self._create_episodic_sync, mem)
+
+    def _create_episodic_sync(self, mem: EpisodicMemory) -> EpisodicMemory:
+        with self._lock:
+            conn = self._connect()
+            conn.execute(
+                """
+                INSERT INTO episodic_memories (
+                    id, user_id, task_id, summary, key_events_json, outcome,
+                    embedding_json, importance, consolidated_into, access_count,
+                    last_accessed_at, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(mem.id),
+                    mem.user_id,
+                    str(mem.task_id) if mem.task_id else None,
+                    mem.summary,
+                    json.dumps(mem.key_events),
+                    mem.outcome,
+                    json.dumps(mem.embedding) if mem.embedding is not None else None,
+                    mem.importance,
+                    str(mem.consolidated_into) if mem.consolidated_into else None,
+                    mem.access_count,
+                    mem.last_accessed_at.isoformat() if mem.last_accessed_at else None,
+                    mem.created_at.isoformat(),
+                ),
+            )
+            conn.commit()
+        return mem
+
+    async def update_episodic(self, mem: EpisodicMemory) -> EpisodicMemory:
+        return await asyncio.to_thread(self._update_episodic_sync, mem)
+
+    def _update_episodic_sync(self, mem: EpisodicMemory) -> EpisodicMemory:
+        with self._lock:
+            conn = self._connect()
+            conn.execute(
+                """
+                UPDATE episodic_memories SET
+                    summary = ?, importance = ?, consolidated_into = ?,
+                    access_count = ?, last_accessed_at = ?
+                WHERE id = ? AND user_id = ?
+                """,
+                (
+                    mem.summary,
+                    mem.importance,
+                    str(mem.consolidated_into) if mem.consolidated_into else None,
+                    mem.access_count,
+                    mem.last_accessed_at.isoformat() if mem.last_accessed_at else None,
+                    str(mem.id),
+                    mem.user_id,
+                ),
+            )
+            conn.commit()
+        return mem
+
+    async def delete_episodic(self, user_id: str, mem_id: UUID) -> bool:
+        return await asyncio.to_thread(self._delete_episodic_sync, user_id, mem_id)
+
+    def _delete_episodic_sync(self, user_id: str, mem_id: UUID) -> bool:
+        with self._lock:
+            conn = self._connect()
+            cur = conn.execute(
+                "DELETE FROM episodic_memories WHERE id = ? AND user_id = ?",
+                (str(mem_id), user_id),
+            )
+            conn.commit()
+            return cur.rowcount > 0
+
+    async def list_episodic(
+        self, *, user_id: str, include_consolidated: bool = False, limit: int = 200
+    ) -> list[EpisodicMemory]:
+        return await asyncio.to_thread(
+            self._list_episodic_sync, user_id, include_consolidated, limit
+        )
+
+    def _list_episodic_sync(
+        self, user_id: str, include_consolidated: bool, limit: int
+    ) -> list[EpisodicMemory]:
+        clause = "" if include_consolidated else "AND consolidated_into IS NULL"
+        with self._lock:
+            conn = self._connect()
+            rows = conn.execute(
+                f"SELECT * FROM episodic_memories WHERE user_id = ? {clause} "
+                "ORDER BY created_at DESC LIMIT ?",
+                (user_id, limit),
+            ).fetchall()
+        return [_row_to_episodic(row) for row in rows]
+
+    # --- Semantic memory ---
+    async def create_semantic(self, mem: SemanticMemory) -> SemanticMemory:
+        return await asyncio.to_thread(self._create_semantic_sync, mem)
+
+    def _create_semantic_sync(self, mem: SemanticMemory) -> SemanticMemory:
+        with self._lock:
+            conn = self._connect()
+            conn.execute(
+                """
+                INSERT INTO semantic_memories (
+                    id, user_id, subject, predicate, object_value, confidence,
+                    provenance_task_id, provenance_excerpt, embedding_json,
+                    status, superseded_by, valid_from, valid_until,
+                    last_accessed_at, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(mem.id),
+                    mem.user_id,
+                    mem.subject,
+                    mem.predicate,
+                    mem.object_value,
+                    mem.confidence,
+                    str(mem.provenance_task_id) if mem.provenance_task_id else None,
+                    mem.provenance_excerpt,
+                    json.dumps(mem.embedding) if mem.embedding is not None else None,
+                    mem.status,
+                    str(mem.superseded_by) if mem.superseded_by else None,
+                    mem.valid_from.isoformat(),
+                    mem.valid_until.isoformat() if mem.valid_until else None,
+                    mem.last_accessed_at.isoformat() if mem.last_accessed_at else None,
+                    mem.created_at.isoformat(),
+                ),
+            )
+            conn.commit()
+        return mem
+
+    async def get_semantic(self, user_id: str, mem_id: UUID) -> SemanticMemory | None:
+        return await asyncio.to_thread(self._get_semantic_sync, user_id, mem_id)
+
+    def _get_semantic_sync(self, user_id: str, mem_id: UUID) -> SemanticMemory | None:
+        with self._lock:
+            conn = self._connect()
+            row = conn.execute(
+                "SELECT * FROM semantic_memories WHERE id = ? AND user_id = ?",
+                (str(mem_id), user_id),
+            ).fetchone()
+        return _row_to_semantic(row) if row is not None else None
+
+    async def update_semantic(self, mem: SemanticMemory) -> SemanticMemory:
+        return await asyncio.to_thread(self._update_semantic_sync, mem)
+
+    def _update_semantic_sync(self, mem: SemanticMemory) -> SemanticMemory:
+        with self._lock:
+            conn = self._connect()
+            conn.execute(
+                """
+                UPDATE semantic_memories SET
+                    object_value = ?, confidence = ?, embedding_json = ?,
+                    status = ?, superseded_by = ?, valid_until = ?, last_accessed_at = ?
+                WHERE id = ? AND user_id = ?
+                """,
+                (
+                    mem.object_value,
+                    mem.confidence,
+                    json.dumps(mem.embedding) if mem.embedding is not None else None,
+                    mem.status,
+                    str(mem.superseded_by) if mem.superseded_by else None,
+                    mem.valid_until.isoformat() if mem.valid_until else None,
+                    mem.last_accessed_at.isoformat() if mem.last_accessed_at else None,
+                    str(mem.id),
+                    mem.user_id,
+                ),
+            )
+            conn.commit()
+        return mem
+
+    async def delete_semantic(self, user_id: str, mem_id: UUID) -> bool:
+        return await asyncio.to_thread(self._delete_semantic_sync, user_id, mem_id)
+
+    def _delete_semantic_sync(self, user_id: str, mem_id: UUID) -> bool:
+        with self._lock:
+            conn = self._connect()
+            cur = conn.execute(
+                "DELETE FROM semantic_memories WHERE id = ? AND user_id = ?",
+                (str(mem_id), user_id),
+            )
+            conn.commit()
+            return cur.rowcount > 0
+
+    async def list_semantic(
+        self, *, user_id: str, status: str | None = "active", limit: int = 500
+    ) -> list[SemanticMemory]:
+        return await asyncio.to_thread(self._list_semantic_sync, user_id, status, limit)
+
+    def _list_semantic_sync(
+        self, user_id: str, status: str | None, limit: int
+    ) -> list[SemanticMemory]:
+        with self._lock:
+            conn = self._connect()
+            if status is not None:
+                rows = conn.execute(
+                    "SELECT * FROM semantic_memories WHERE user_id = ? AND status = ? "
+                    "ORDER BY created_at DESC LIMIT ?",
+                    (user_id, status, limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM semantic_memories WHERE user_id = ? "
+                    "ORDER BY created_at DESC LIMIT ?",
+                    (user_id, limit),
+                ).fetchall()
+        return [_row_to_semantic(row) for row in rows]
+
+    async def purge_user_memories(self, user_id: str) -> tuple[int, int]:
+        return await asyncio.to_thread(self._purge_user_memories_sync, user_id)
+
+    def _purge_user_memories_sync(self, user_id: str) -> tuple[int, int]:
+        with self._lock:
+            conn = self._connect()
+            ep = conn.execute(
+                "DELETE FROM episodic_memories WHERE user_id = ?", (user_id,)
+            ).rowcount
+            sem = conn.execute(
+                "DELETE FROM semantic_memories WHERE user_id = ?", (user_id,)
+            ).rowcount
+            conn.commit()
+        return int(ep), int(sem)
+
+    # --- Skills ---
+    async def upsert_skill(self, skill: SkillRecord) -> SkillRecord:
+        return await asyncio.to_thread(self._upsert_skill_sync, skill)
+
+    def _upsert_skill_sync(self, skill: SkillRecord) -> SkillRecord:
+        with self._lock:
+            conn = self._connect()
+            conn.execute(
+                """
+                INSERT INTO skills (
+                    id, slug, version, status, file_path, content_hash,
+                    trigger_description, required_tools_json, parameters_json,
+                    source_task_id, parent_version, verification_score,
+                    metrics_json, embedding_json, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(slug, version) DO UPDATE SET
+                    status = excluded.status,
+                    file_path = excluded.file_path,
+                    content_hash = excluded.content_hash,
+                    trigger_description = excluded.trigger_description,
+                    required_tools_json = excluded.required_tools_json,
+                    parameters_json = excluded.parameters_json,
+                    parent_version = excluded.parent_version,
+                    verification_score = excluded.verification_score,
+                    metrics_json = excluded.metrics_json,
+                    embedding_json = excluded.embedding_json,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    str(skill.id),
+                    skill.slug,
+                    skill.version,
+                    skill.status.value,
+                    skill.file_path,
+                    skill.content_hash,
+                    skill.trigger_description,
+                    json.dumps(skill.required_tools),
+                    json.dumps(skill.parameters),
+                    str(skill.source_task_id) if skill.source_task_id else None,
+                    skill.parent_version,
+                    skill.verification_score,
+                    skill.metrics.model_dump_json(),
+                    json.dumps(skill.embedding) if skill.embedding is not None else None,
+                    skill.created_at.isoformat(),
+                    skill.updated_at.isoformat(),
+                ),
+            )
+            conn.commit()
+        return skill
+
+    async def get_skill(self, slug: str, version: str) -> SkillRecord | None:
+        return await asyncio.to_thread(self._get_skill_sync, slug, version)
+
+    def _get_skill_sync(self, slug: str, version: str) -> SkillRecord | None:
+        with self._lock:
+            conn = self._connect()
+            row = conn.execute(
+                "SELECT * FROM skills WHERE slug = ? AND version = ?",
+                (slug, version),
+            ).fetchone()
+        return _row_to_skill(row) if row is not None else None
+
+    async def list_skills(
+        self, *, slug: str | None = None, status: SkillStatus | None = None
+    ) -> list[SkillRecord]:
+        return await asyncio.to_thread(self._list_skills_sync, slug, status)
+
+    def _list_skills_sync(
+        self, slug: str | None, status: SkillStatus | None
+    ) -> list[SkillRecord]:
+        clauses: list[str] = []
+        params: list[object] = []
+        if slug is not None:
+            clauses.append("slug = ?")
+            params.append(slug)
+        if status is not None:
+            clauses.append("status = ?")
+            params.append(status.value)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        with self._lock:
+            conn = self._connect()
+            rows = conn.execute(
+                f"SELECT * FROM skills {where} ORDER BY slug ASC, updated_at DESC",
+                tuple(params),
+            ).fetchall()
+        return [_row_to_skill(row) for row in rows]
+
+    async def delete_skill(self, slug: str, version: str) -> bool:
+        return await asyncio.to_thread(self._delete_skill_sync, slug, version)
+
+    def _delete_skill_sync(self, slug: str, version: str) -> bool:
+        with self._lock:
+            conn = self._connect()
+            cur = conn.execute(
+                "DELETE FROM skills WHERE slug = ? AND version = ?", (slug, version)
+            )
+            conn.commit()
+            return cur.rowcount > 0
+
 
 def _row_to_task(row: sqlite3.Row) -> Task:
     return Task(
@@ -731,4 +1116,68 @@ def _row_to_snapshot(row: sqlite3.Row) -> FileSnapshot:
         sha256_after=row["sha256_after"],
         reverted=bool(row["reverted"]),
         created_at=row["created_at"],
+    )
+
+
+def _row_to_episodic(row: sqlite3.Row) -> EpisodicMemory:
+    return EpisodicMemory(
+        id=UUID(row["id"]),
+        user_id=row["user_id"],
+        task_id=UUID(row["task_id"]) if row["task_id"] else None,
+        summary=row["summary"],
+        key_events=json.loads(row["key_events_json"]),
+        outcome=row["outcome"],
+        embedding=json.loads(row["embedding_json"]) if row["embedding_json"] else None,
+        importance=float(row["importance"]),
+        consolidated_into=(
+            UUID(row["consolidated_into"]) if row["consolidated_into"] else None
+        ),
+        access_count=int(row["access_count"]),
+        last_accessed_at=row["last_accessed_at"],
+        created_at=row["created_at"],
+    )
+
+
+def _row_to_semantic(row: sqlite3.Row) -> SemanticMemory:
+    return SemanticMemory(
+        id=UUID(row["id"]),
+        user_id=row["user_id"],
+        subject=row["subject"],
+        predicate=row["predicate"],
+        object_value=row["object_value"],
+        confidence=float(row["confidence"]),
+        provenance_task_id=(
+            UUID(row["provenance_task_id"]) if row["provenance_task_id"] else None
+        ),
+        provenance_excerpt=row["provenance_excerpt"],
+        embedding=json.loads(row["embedding_json"]) if row["embedding_json"] else None,
+        status=row["status"],
+        superseded_by=UUID(row["superseded_by"]) if row["superseded_by"] else None,
+        valid_from=row["valid_from"],
+        valid_until=row["valid_until"],
+        last_accessed_at=row["last_accessed_at"],
+        created_at=row["created_at"],
+    )
+
+
+def _row_to_skill(row: sqlite3.Row) -> SkillRecord:
+    return SkillRecord(
+        id=UUID(row["id"]),
+        slug=row["slug"],
+        version=row["version"],
+        status=SkillStatus(row["status"]),
+        file_path=row["file_path"],
+        content_hash=row["content_hash"],
+        trigger_description=row["trigger_description"],
+        required_tools=json.loads(row["required_tools_json"]),
+        parameters=json.loads(row["parameters_json"]),
+        source_task_id=UUID(row["source_task_id"]) if row["source_task_id"] else None,
+        parent_version=row["parent_version"],
+        verification_score=(
+            float(row["verification_score"]) if row["verification_score"] is not None else None
+        ),
+        metrics=SkillMetrics.model_validate_json(row["metrics_json"]),
+        embedding=json.loads(row["embedding_json"]) if row["embedding_json"] else None,
+        created_at=row["created_at"],
+        updated_at=row["updated_at"],
     )
