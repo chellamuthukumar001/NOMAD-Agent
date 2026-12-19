@@ -5,11 +5,19 @@ from __future__ import annotations
 from typing import Protocol
 from uuid import UUID
 
-from aegis.core.models import Task, TaskCheckpoint, TaskStatus, TraceEvent
+from aegis.core.models import (
+    ApprovalRequest,
+    AuditEntry,
+    FileSnapshot,
+    Task,
+    TaskCheckpoint,
+    TaskStatus,
+    TraceEvent,
+)
 
 
 class StorageProtocol(Protocol):
-    """Async repository interface for tasks, checkpoints, and trace events."""
+    """Async repository interface for tasks, checkpoints, traces, audit, approvals, snapshots."""
 
     async def init(self) -> None:
         """Create schema / run migrations idempotently."""
@@ -40,3 +48,22 @@ class StorageProtocol(Protocol):
     async def append_trace(self, event: TraceEvent) -> TraceEvent: ...
     async def list_traces(self, task_id: UUID) -> list[TraceEvent]: ...
     async def next_trace_seq(self, task_id: UUID) -> int: ...
+
+    # --- Append-only audit log ---
+    async def append_audit(self, entry: AuditEntry) -> AuditEntry: ...
+    async def get_last_audit(self) -> AuditEntry | None: ...
+    async def list_audit(
+        self, *, task_id: UUID | None = None, limit: int = 500
+    ) -> list[AuditEntry]: ...
+
+    # --- Approvals ---
+    async def create_approval(self, req: ApprovalRequest) -> ApprovalRequest: ...
+    async def update_approval(self, req: ApprovalRequest) -> ApprovalRequest: ...
+    async def list_approvals(
+        self, *, task_id: UUID | None = None, status: str | None = None
+    ) -> list[ApprovalRequest]: ...
+
+    # --- File snapshots (undo) ---
+    async def create_snapshot(self, snapshot: FileSnapshot) -> FileSnapshot: ...
+    async def update_snapshot(self, snapshot: FileSnapshot) -> FileSnapshot: ...
+    async def list_snapshots(self, task_id: UUID) -> list[FileSnapshot]: ...

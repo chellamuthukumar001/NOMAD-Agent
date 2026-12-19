@@ -80,6 +80,15 @@ class Settings(BaseSettings):
     otel_enabled: bool = Field(default=True, alias="AEGIS_OTEL_ENABLED")
     otel_console_export: bool = Field(default=False, alias="AEGIS_OTEL_CONSOLE_EXPORT")
 
+    # --- Policy & Trust (Phase 2) ---
+    policy_path: Path = Field(default=Path("policies/default.yaml"), alias="AEGIS_POLICY_PATH")
+    snapshot_dir: Path = Field(default=Path(".aegis/snapshots"), alias="AEGIS_SNAPSHOT_DIR")
+    approval_timeout_s: float = Field(default=300.0, gt=0, alias="AEGIS_APPROVAL_TIMEOUT_S")
+
+    # --- Telegram channel (Phase 2, optional) ---
+    telegram_bot_token: SecretStr | None = Field(default=None, alias="TELEGRAM_BOT_TOKEN")
+    telegram_allowed_user_ids: str = Field(default="", alias="TELEGRAM_ALLOWED_USER_IDS")
+
     # --- Identity ---
     default_user_id: str = Field(default="local-user", alias="AEGIS_DEFAULT_USER_ID")
 
@@ -88,3 +97,10 @@ class Settings(BaseSettings):
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.workspace_dir.mkdir(parents=True, exist_ok=True)
+        self.snapshot_dir.mkdir(parents=True, exist_ok=True)
+
+    def parsed_telegram_allowlist(self) -> set[str]:
+        """Return allowlisted Telegram numeric user IDs parsed from CSV env var."""
+        return {
+            item.strip() for item in self.telegram_allowed_user_ids.split(",") if item.strip()
+        }

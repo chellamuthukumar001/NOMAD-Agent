@@ -1,0 +1,86 @@
+# AEGIS Default Declarative Security Policy
+#
+# Risk tiers:
+#   - auto_allow            : Execute immediately without prompting (unless taint-escalated)
+#   - ask_once_per_session  : Prompt once per task/session, remember approval for that tool
+#   - always_ask            : Prompt on every invocation
+#   - forbidden             : Always deny immediately; never prompt
+#
+# Default-deny: any tool not listed under `tools` resolves to `default_tier`.
+
+version: "1.0"
+default_tier: always_ask
+
+# Maximum USD allowed per single task (enforced in addition to task.budget).
+spending_limits:
+  max_cost_per_task_usd: 1.00
+  max_steps_per_task: 30
+
+# Canonical filesystem boundaries (relative to the task workspace root).
+filesystem:
+  allow_read_prefixes: ["."]
+  allow_write_prefixes: ["."]
+  denied_globs:
+    - ".env"
+    - ".env.*"
+    - "*.pem"
+    - "*.key"
+    - "id_rsa*"
+    - ".ssh/*"
+    - ".git/config"
+
+# Outbound network allowlist (empty = deny all outbound HTTP and keep sandbox --network=none).
+network:
+  default_allow: false
+  allowed_hosts: []
+  block_private_ips: true
+
+# Prompt-injection taint defense.
+taint:
+  # When untrusted content has injection signals, escalate these tools to always_ask.
+  escalate_tools_on_flag:
+    - run_command
+    - write_file
+    - delete_file
+    - http_fetch
+  # Even without an explicit flag, reading untrusted content escalates high-impact tools.
+  escalate_tools_on_any_taint:
+    - run_command
+    - delete_file
+    - http_fetch
+
+# Command denylist regexes evaluated before running `run_command` (hard forbidden).
+forbidden_command_patterns:
+  - '\brm\s+-[a-zA-Z]*r[a-zA-Z]*f?\s+/'
+  - '\bsudo\b'
+  - '\bcurl\b.*\|\s*(?:ba)?sh\b'
+  - '\bwget\b.*\|\s*(?:ba)?sh\b'
+  - '\bchmod\s+777\b'
+  - '\bnc\s+-e\b'
+  - '\bmkfs\b'
+  - '\bdd\s+if='
+  - '(?:cat|type|Get-Content)\s+.*(?:\.env|id_rsa|\.ssh)'
+  - '(?i)\b(?:printenv|env)\b'
+  - '(?i)\bSet-ExecutionPolicy\b'
+  - '(?i)powershell\s+.*-enc(?:odedcommand)?\b'
+
+# Per-tool risk tiers.
+tools:
+  list_files:
+    tier: auto_allow
+    reason: "Read-only workspace directory listing."
+  read_file:
+    tier: auto_allow
+    reason: "Read-only workspace file inspection (output marked UNTRUSTED)."
+  write_file:
+    tier: ask_once_per_session
+    reason: "Mutates workspace files (snapshot-backed for undo)."
+  delete_file:
+    tier: always_ask
+    reason: "Destructive file removal (snapshot-backed for undo)."
+  run_command:
+    tier: always_ask
+    reason: "Executes code/commands inside the sandbox."
+  http_fetch:
+    tier: always_ask
+    reason: "Makes outbound HTTP requests (subject to host allowlist and SSRF checks)."

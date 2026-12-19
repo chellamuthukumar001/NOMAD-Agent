@@ -71,3 +71,15 @@ class ToolError(AegisError):
 
 class SandboxError(ToolError):
     """Sandbox execution failure (Docker or local dev fallback)."""
+
+
+class PolicyDeniedError(AegisError):
+    """Raised when the policy engine blocks a tool invocation."""
+
+
+class ApprovalDeniedError(AegisError):
+    """Raised when a user denies or fails to approve a gated action."""
+
+
+class UnauthorizedSenderError(AegisError):
+    """Raised when an unknown or non-allowlisted channel identity sends a message."""

@@ -11,9 +11,13 @@ from uuid import UUID
 
 from aegis.core.errors import StorageError
 from aegis.core.models import (
+    ApprovalRequest,
+    AuditEntry,
     BudgetUsage,
+    FileSnapshot,
     Message,
     PlanStep,
+    RiskTier,
     TaintTag,
     Task,
     TaskBudget,
@@ -81,6 +85,70 @@ CREATE TABLE IF NOT EXISTS trace_events (
 );
 
 CREATE INDEX IF NOT EXISTS idx_traces_task_seq ON trace_events(task_id, seq ASC);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    seq INTEGER PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
+    task_id TEXT,
+    user_id TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    prev_hash TEXT NOT NULL,
+    entry_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_task ON audit_log(task_id, seq ASC);
+
+CREATE TRIGGER IF NOT EXISTS trg_audit_no_update
+BEFORE UPDATE ON audit_log
+BEGIN
+    SELECT RAISE(ABORT, 'audit_log is append-only: UPDATE is forbidden');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_audit_no_delete
+BEFORE DELETE ON audit_log
+BEGIN
+    SELECT RAISE(ABORT, 'audit_log is append-only: DELETE is forbidden');
+END;
+
+CREATE TABLE IF NOT EXISTS approvals (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    policy_decision_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    channel_id TEXT NOT NULL,
+    tool_name TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    args_preview_json TEXT NOT NULL,
+    risk_tier TEXT NOT NULL,
+    taint_context_json TEXT NOT NULL,
+    status TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    decided_by TEXT,
+    decided_at TEXT,
+    expires_at TEXT NOT NULL,
+    FOREIGN KEY(task_id) REFERENCES tasks(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_approvals_task ON approvals(task_id);
+CREATE INDEX IF NOT EXISTS idx_approvals_status ON approvals(status);
+
+CREATE TABLE IF NOT EXISTS file_snapshots (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    step_seq INTEGER NOT NULL,
+    path TEXT NOT NULL,
+    existed_before INTEGER NOT NULL,
+    backup_blob_path TEXT,
+    sha256_before TEXT,
+    sha256_after TEXT,
+    reverted INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(task_id) REFERENCES tasks(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_snapshots_task_step ON file_snapshots(task_id, step_seq DESC);
 """
 
 
@@ -356,6 +424,213 @@ class SQLiteStorage:
             ).fetchone()
         return int(row["next_seq"]) if row is not None else 0
 
+    # --- Append-only audit log ---
+    async def append_audit(self, entry: AuditEntry) -> AuditEntry:
+        return await asyncio.to_thread(self._append_audit_sync, entry)
+
+    def _append_audit_sync(self, entry: AuditEntry) -> AuditEntry:
+        with self._lock:
+            conn = self._connect()
+            try:
+                conn.execute(
+                    """
+                    INSERT INTO audit_log (
+                        seq, id, task_id, user_id, event_type,
+                        payload_json, prev_hash, entry_hash, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        entry.seq,
+                        str(entry.id),
+                        str(entry.task_id) if entry.task_id else None,
+                        entry.user_id,
+                        entry.event_type,
+                        json.dumps(entry.payload, sort_keys=True),
+                        entry.prev_hash,
+                        entry.entry_hash,
+                        entry.created_at.isoformat(),
+                    ),
+                )
+                conn.commit()
+            except sqlite3.IntegrityError as exc:
+                raise StorageError(f"Audit append failed for seq {entry.seq}: {exc}") from exc
+        return entry
+
+    async def get_last_audit(self) -> AuditEntry | None:
+        return await asyncio.to_thread(self._get_last_audit_sync)
+
+    def _get_last_audit_sync(self) -> AuditEntry | None:
+        with self._lock:
+            conn = self._connect()
+            row = conn.execute("SELECT * FROM audit_log ORDER BY seq DESC LIMIT 1").fetchone()
+        return _row_to_audit(row) if row is not None else None
+
+    async def list_audit(
+        self, *, task_id: UUID | None = None, limit: int = 500
+    ) -> list[AuditEntry]:
+        return await asyncio.to_thread(self._list_audit_sync, task_id, limit)
+
+    def _list_audit_sync(self, task_id: UUID | None, limit: int) -> list[AuditEntry]:
+        with self._lock:
+            conn = self._connect()
+            if task_id is not None:
+                rows = conn.execute(
+                    "SELECT * FROM audit_log WHERE task_id = ? ORDER BY seq ASC LIMIT ?",
+                    (str(task_id), limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM audit_log ORDER BY seq ASC LIMIT ?", (limit,)
+                ).fetchall()
+        return [_row_to_audit(row) for row in rows]
+
+    # --- Approvals ---
+    async def create_approval(self, req: ApprovalRequest) -> ApprovalRequest:
+        return await asyncio.to_thread(self._create_approval_sync, req)
+
+    def _create_approval_sync(self, req: ApprovalRequest) -> ApprovalRequest:
+        with self._lock:
+            conn = self._connect()
+            conn.execute(
+                """
+                INSERT INTO approvals (
+                    id, task_id, policy_decision_id, user_id, channel_id,
+                    tool_name, summary, args_preview_json, risk_tier,
+                    taint_context_json, status, scope, decided_by, decided_at, expires_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(req.id),
+                    str(req.task_id),
+                    str(req.policy_decision_id),
+                    req.user_id,
+                    req.channel_id,
+                    req.tool_name,
+                    req.summary,
+                    json.dumps(req.args_preview),
+                    req.risk_tier.value,
+                    json.dumps([t.model_dump(mode="json") for t in req.taint_context]),
+                    req.status,
+                    req.scope,
+                    req.decided_by,
+                    req.decided_at.isoformat() if req.decided_at else None,
+                    req.expires_at.isoformat(),
+                ),
+            )
+            conn.commit()
+        return req
+
+    async def update_approval(self, req: ApprovalRequest) -> ApprovalRequest:
+        return await asyncio.to_thread(self._update_approval_sync, req)
+
+    def _update_approval_sync(self, req: ApprovalRequest) -> ApprovalRequest:
+        with self._lock:
+            conn = self._connect()
+            cur = conn.execute(
+                """
+                UPDATE approvals SET
+                    status = ?,
+                    scope = ?,
+                    decided_by = ?,
+                    decided_at = ?
+                WHERE id = ?
+                """,
+                (
+                    req.status,
+                    req.scope,
+                    req.decided_by,
+                    req.decided_at.isoformat() if req.decided_at else None,
+                    str(req.id),
+                ),
+            )
+            conn.commit()
+            if cur.rowcount == 0:
+                raise StorageError(f"Approval {req.id} not found for update")
+        return req
+
+    async def list_approvals(
+        self, *, task_id: UUID | None = None, status: str | None = None
+    ) -> list[ApprovalRequest]:
+        return await asyncio.to_thread(self._list_approvals_sync, task_id, status)
+
+    def _list_approvals_sync(
+        self, task_id: UUID | None, status: str | None
+    ) -> list[ApprovalRequest]:
+        clauses: list[str] = []
+        params: list[object] = []
+        if task_id is not None:
+            clauses.append("task_id = ?")
+            params.append(str(task_id))
+        if status is not None:
+            clauses.append("status = ?")
+            params.append(status)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        with self._lock:
+            conn = self._connect()
+            rows = conn.execute(
+                f"SELECT * FROM approvals {where} ORDER BY expires_at DESC", tuple(params)
+            ).fetchall()
+        return [_row_to_approval(row) for row in rows]
+
+    # --- File snapshots (undo) ---
+    async def create_snapshot(self, snapshot: FileSnapshot) -> FileSnapshot:
+        return await asyncio.to_thread(self._create_snapshot_sync, snapshot)
+
+    def _create_snapshot_sync(self, snapshot: FileSnapshot) -> FileSnapshot:
+        with self._lock:
+            conn = self._connect()
+            conn.execute(
+                """
+                INSERT INTO file_snapshots (
+                    id, task_id, step_seq, path, existed_before,
+                    backup_blob_path, sha256_before, sha256_after, reverted, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(snapshot.id),
+                    str(snapshot.task_id),
+                    snapshot.step_seq,
+                    snapshot.path,
+                    int(snapshot.existed_before),
+                    snapshot.backup_blob_path,
+                    snapshot.sha256_before,
+                    snapshot.sha256_after,
+                    int(snapshot.reverted),
+                    snapshot.created_at.isoformat(),
+                ),
+            )
+            conn.commit()
+        return snapshot
+
+    async def update_snapshot(self, snapshot: FileSnapshot) -> FileSnapshot:
+        return await asyncio.to_thread(self._update_snapshot_sync, snapshot)
+
+    def _update_snapshot_sync(self, snapshot: FileSnapshot) -> FileSnapshot:
+        with self._lock:
+            conn = self._connect()
+            cur = conn.execute(
+                """
+                UPDATE file_snapshots SET sha256_after = ?, reverted = ? WHERE id = ?
+                """,
+                (snapshot.sha256_after, int(snapshot.reverted), str(snapshot.id)),
+            )
+            conn.commit()
+            if cur.rowcount == 0:
+                raise StorageError(f"Snapshot {snapshot.id} not found for update")
+        return snapshot
+
+    async def list_snapshots(self, task_id: UUID) -> list[FileSnapshot]:
+        return await asyncio.to_thread(self._list_snapshots_sync, task_id)
+
+    def _list_snapshots_sync(self, task_id: UUID) -> list[FileSnapshot]:
+        with self._lock:
+            conn = self._connect()
+            rows = conn.execute(
+                "SELECT * FROM file_snapshots WHERE task_id = ? ORDER BY step_seq DESC, rowid DESC",
+                (str(task_id),),
+            ).fetchall()
+        return [_row_to_snapshot(row) for row in rows]
+
 
 def _row_to_task(row: sqlite3.Row) -> Task:
     return Task(
@@ -406,5 +681,54 @@ def _row_to_trace(row: sqlite3.Row) -> TraceEvent:
         output_tokens=int(row["output_tokens"]),
         cost_usd=float(row["cost_usd"]),
         latency_ms=float(row["latency_ms"]),
+        created_at=row["created_at"],
+    )
+
+
+def _row_to_audit(row: sqlite3.Row) -> AuditEntry:
+    return AuditEntry(
+        seq=int(row["seq"]),
+        id=UUID(row["id"]),
+        task_id=UUID(row["task_id"]) if row["task_id"] else None,
+        user_id=row["user_id"],
+        event_type=row["event_type"],
+        payload=json.loads(row["payload_json"]),
+        prev_hash=row["prev_hash"],
+        entry_hash=row["entry_hash"],
+        created_at=row["created_at"],
+    )
+
+
+def _row_to_approval(row: sqlite3.Row) -> ApprovalRequest:
+    return ApprovalRequest(
+        id=UUID(row["id"]),
+        task_id=UUID(row["task_id"]),
+        policy_decision_id=UUID(row["policy_decision_id"]),
+        user_id=row["user_id"],
+        channel_id=row["channel_id"],
+        tool_name=row["tool_name"],
+        summary=row["summary"],
+        args_preview=json.loads(row["args_preview_json"]),
+        risk_tier=RiskTier(row["risk_tier"]),
+        taint_context=[TaintTag.model_validate(t) for t in json.loads(row["taint_context_json"])],
+        status=row["status"],
+        scope=row["scope"],
+        decided_by=row["decided_by"],
+        decided_at=row["decided_at"],
+        expires_at=row["expires_at"],
+    )
+
+
+def _row_to_snapshot(row: sqlite3.Row) -> FileSnapshot:
+    return FileSnapshot(
+        id=UUID(row["id"]),
+        task_id=UUID(row["task_id"]),
+        step_seq=int(row["step_seq"]),
+        path=row["path"],
+        existed_before=bool(row["existed_before"]),
+        backup_blob_path=row["backup_blob_path"],
+        sha256_before=row["sha256_before"],
+        sha256_after=row["sha256_after"],
+        reverted=bool(row["reverted"]),
         created_at=row["created_at"],
     )

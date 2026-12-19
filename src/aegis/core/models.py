@@ -226,3 +226,63 @@ class SandboxResult(BaseModel):
     timed_out: bool = False
     latency_ms: float = 0.0
     truncated: bool = False
+
+
+class ApprovalRequest(BaseModel):
+    """Pending or decided human approval for a policy-gated tool call."""
+
+    id: UUID = Field(default_factory=new_id)
+    task_id: UUID
+    policy_decision_id: UUID
+    user_id: str
+    channel_id: str
+    tool_name: str
+    summary: str
+    args_preview: dict[str, Any] = Field(default_factory=dict)
+    risk_tier: RiskTier
+    taint_context: list[TaintTag] = Field(default_factory=list)
+    status: Literal["pending", "approved", "denied", "expired"] = "pending"
+    scope: Literal["once", "session"] = "once"
+    decided_by: str | None = None
+    decided_at: datetime | None = None
+    expires_at: datetime = Field(default_factory=utc_now)
+
+
+class FileSnapshot(BaseModel):
+    """Reversible pre-mutation backup metadata for `write_file` / `delete_file`."""
+
+    id: UUID = Field(default_factory=new_id)
+    task_id: UUID
+    step_seq: int
+    path: str
+    existed_before: bool
+    backup_blob_path: str | None = None
+    sha256_before: str | None = None
+    sha256_after: str | None = None
+    reverted: bool = False
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class AuditEntry(BaseModel):
+    """Append-only SHA-256 hash-chained audit record."""
+
+    seq: int = Field(ge=0)
+    id: UUID = Field(default_factory=new_id)
+    task_id: UUID | None = None
+    user_id: str
+    event_type: str
+    payload: dict[str, Any] = Field(default_factory=dict)
+    prev_hash: str
+    entry_hash: str
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class UserIdentity(BaseModel):
+    """Maps a channel-specific sender identity to an AEGIS user with deny-by-default allowlist."""
+
+    user_id: str
+    channel_type: str
+    external_id: str
+    display_name: str | None = None
+    allowed: bool = False
+    created_at: datetime = Field(default_factory=utc_now)
