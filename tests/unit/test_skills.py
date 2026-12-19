@@ -118,3 +118,44 @@ async def test_candidate_skill_not_matched_until_verified(tmp_path: Path) -> Non
         assert matched[0].record.version == "1.0.0"
     finally:
         await storage.close()
+
+
+async def test_sync_from_disk_loads_bundled_skills_and_flags_manual_edits(tmp_path: Path) -> None:
+    storage = SQLiteStorage(tmp_path / "sync.db")
+    await storage.init()
+    try:
+        reg = SkillRegistry(storage, Path("skills"))
+        count = await reg.sync_from_disk(activate_bundled=True)
+        assert count >= 5
+        active = await storage.list_skills(status=SkillStatus.ACTIVE)
+        slugs = {s.slug for s in active}
+        assert {"python-script-runner", "csv-summary-report", "workspace-audit"} <= slugs
+
+        # Second sync with unchanged files is a no-op.
+        assert await reg.sync_from_disk(activate_bundled=True) == 0
+
+        # Editing a SKILL.md on disk resets that version to CANDIDATE for re-verification.
+        local_skills = tmp_path / "local_skills"
+        local_reg = SkillRegistry(storage, local_skills)
+        sample_dir = local_skills / "custom-skill" / "v1.0.0"
+        sample_dir.mkdir(parents=True)
+        md_file = sample_dir / "SKILL.md"
+        md_file.write_text(
+            SkillDocument(
+                frontmatter=SkillFrontmatter(
+                    name="Custom", slug="custom-skill", version="1.0.0", trigger="custom"
+                ),
+                body="Step 1.",
+            ).render_markdown(),
+            encoding="utf-8",
+        )
+        assert await local_reg.sync_from_disk(activate_bundled=True) == 1
+        md_file.write_text(
+            md_file.read_text(encoding="utf-8") + "\nEdited manually.", encoding="utf-8"
+        )
+        assert await local_reg.sync_from_disk(activate_bundled=True) == 1
+        updated = await storage.get_skill("custom-skill", "1.0.0")
+        assert updated is not None
+        assert updated.status == SkillStatus.CANDIDATE
+    finally:
+        await storage.close()

@@ -15,6 +15,7 @@ from nomad.gateway.cli_channel import CLIChannel
 from nomad.memory.consolidation import MemoryConsolidator
 from nomad.memory.privacy import MemoryPrivacyService
 from nomad.memory.retrieval import MemoryRetriever
+from nomad.memory.seed import seed_starter_memories
 from nomad.memory.semantic import SemanticStore
 from nomad.models.factory import build_provider
 from nomad.observability.logging import configure_logging
@@ -106,6 +107,8 @@ def run(
     async def _go() -> None:
         storage, orchestrator, channel = _build_runtime(settings)
         await storage.init()
+        await SkillRegistry(storage, settings.skills_dir).sync_from_disk(activate_bundled=True)
+        await seed_starter_memories(storage, settings.default_user_id)
         try:
             budget = TaskBudget(
                 max_steps=max_steps or settings.default_max_steps,
@@ -180,6 +183,8 @@ def resume(task_id: str = typer.Argument(..., help="Interrupted task UUID to res
     async def _go() -> None:
         storage, orchestrator, channel = _build_runtime(settings)
         await storage.init()
+        await SkillRegistry(storage, settings.skills_dir).sync_from_disk(activate_bundled=True)
+        await seed_starter_memories(storage, settings.default_user_id)
         try:
             result = await orchestrator.resume_task(uid, on_event=channel.on_progress)
             channel.render_task_result(result)
@@ -349,6 +354,7 @@ def skill_list() -> None:
     async def _go() -> None:
         storage = SQLiteStorage(settings.db_path)
         await storage.init()
+        await SkillRegistry(storage, settings.skills_dir).sync_from_disk(activate_bundled=True)
         try:
             skills = await SkillRegistry(storage, settings.skills_dir).list_all()
             for s in skills:

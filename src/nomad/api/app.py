@@ -21,6 +21,7 @@ from nomad.core.errors import ConfigError
 from nomad.core.ids import utc_now
 from nomad.core.models import ApprovalRequest, SkillStatus, Task, TaskBudget
 from nomad.memory.retrieval import MemoryRetriever
+from nomad.memory.seed import seed_starter_memories
 from nomad.memory.semantic import SemanticStore
 from nomad.models.factory import build_provider
 from nomad.models.protocol import ModelProvider
@@ -107,6 +108,8 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         await storage.init()
+        await SkillRegistry(storage, cfg.skills_dir).sync_from_disk(activate_bundled=True)
+        await seed_starter_memories(storage, cfg.default_user_id)
         try:
             yield
         finally:

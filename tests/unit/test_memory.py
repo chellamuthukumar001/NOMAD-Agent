@@ -11,6 +11,7 @@ from nomad.memory.embeddings import LocalHashEmbedder
 from nomad.memory.episodic import EpisodicStore
 from nomad.memory.privacy import MemoryPrivacyService
 from nomad.memory.retrieval import MemoryRetriever
+from nomad.memory.seed import seed_starter_memories
 from nomad.memory.semantic import SemanticStore
 from nomad.policy.audit import AuditLogger
 from nomad.storage.sqlite import SQLiteStorage
@@ -132,5 +133,17 @@ async def test_consolidation_and_privacy_export_purge(tmp_path) -> None:
         assert ep_del == 5
         assert sem_del == 1
         assert await storage.list_semantic(user_id="alice", status=None) == []
+    finally:
+        await storage.close()
+
+
+async def test_seed_starter_memories_is_idempotent(tmp_path) -> None:
+    storage = SQLiteStorage(tmp_path / "seed.db")
+    await storage.init()
+    try:
+        assert await seed_starter_memories(storage, "u1") is True
+        assert await seed_starter_memories(storage, "u1") is False
+        assert len(await storage.list_semantic(user_id="u1", status="active")) == 5
+        assert len(await storage.list_episodic(user_id="u1")) == 2
     finally:
         await storage.close()

@@ -168,13 +168,18 @@ def test_fastapi_endpoints_and_policy_validation(tmp_path: Path) -> None:
         assert client.delete(f"/api/tasks/{del_id}").status_code == 200
         assert client.get(f"/api/tasks/{del_id}").status_code == 404
 
+        # Bundled skills & starter memories seed automatically on fresh DB startup.
+        seeded_mems = client.get("/api/memory").json()
+        assert len(seeded_mems) >= 5
+        assert len(client.get("/api/skills").json()) == 0  # tmp skills dir is empty
+
         m_resp = client.post(
             "/api/memory",
             json={"subject": "user.theme", "predicate": "is", "object_value": "dark"},
         )
         assert m_resp.status_code == 201
         mid = m_resp.json()["memory"]["id"]
-        assert len(client.get("/api/memory").json()) == 1
+        assert len(client.get("/api/memory").json()) == len(seeded_mems) + 1
         assert client.delete(f"/api/memory/{mid}").status_code == 200
 
         assert client.get("/api/metrics/cost").json()["total_tasks"] == 1

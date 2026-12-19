@@ -229,3 +229,52 @@ class SkillRegistry:
 
     async def list_all(self, *, slug: str | None = None) -> list[SkillRecord]:
         return await self._storage.list_skills(slug=slug)
+
+    async def sync_from_disk(self, *, activate_bundled: bool = True) -> int:
+        """Reconcile `SKILL.md` files on disk with the storage index by content hash.
+
+        New bundled skills are registered as ACTIVE (or CANDIDATE when `activate_bundled=False`).
+        Existing records whose `content_hash` changed on disk are reset to CANDIDATE so manual
+        edits are re-verified before reuse.
+        """
+        synced = 0
+        for md_path in sorted(self._skills_dir.rglob("SKILL.md")):
+            doc = read_skill_file(md_path)
+            digest = doc.content_hash()
+            emb_text = f"{doc.frontmatter.name} {doc.frontmatter.trigger} {doc.body}"
+            existing = await self._storage.get_skill(
+                doc.frontmatter.slug, doc.frontmatter.version
+            )
+            if existing is not None:
+                if existing.content_hash == digest:
+                    continue
+                existing.content_hash = digest
+                existing.file_path = str(md_path)
+                existing.trigger_description = doc.frontmatter.trigger
+                existing.required_tools = list(doc.frontmatter.required_tools)
+                existing.parameters = dict(doc.frontmatter.parameters)
+                existing.embedding = self._embedder.embed(emb_text)
+                existing.status = SkillStatus.CANDIDATE
+                existing.verification_score = None
+                existing.updated_at = utc_now()
+                await self._storage.upsert_skill(existing)
+                synced += 1
+                continue
+
+            status = SkillStatus.ACTIVE if activate_bundled else SkillStatus.CANDIDATE
+            rec = SkillRecord(
+                slug=doc.frontmatter.slug,
+                version=doc.frontmatter.version,
+                status=status,
+                file_path=str(md_path),
+                content_hash=digest,
+                trigger_description=doc.frontmatter.trigger,
+                required_tools=list(doc.frontmatter.required_tools),
+                parameters=dict(doc.frontmatter.parameters),
+                verification_score=1.0 if activate_bundled else None,
+                embedding=self._embedder.embed(emb_text),
+                updated_at=utc_now(),
+            )
+            await self._storage.upsert_skill(rec)
+            synced += 1
+        return synced
