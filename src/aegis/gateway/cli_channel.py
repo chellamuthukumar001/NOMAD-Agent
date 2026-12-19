@@ -9,8 +9,9 @@ from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
-from aegis.core.models import Task
+from aegis.core.models import ApprovalRequest, Task
 from aegis.observability.replay import ReplayReport
+from aegis.policy.approvals import ApprovalDecisionKind
 
 
 class CLIChannel:
@@ -105,3 +106,31 @@ class CLIChannel:
             f"tokens={report.total_input_tokens + report.total_output_tokens} "
             f"cost=${report.total_cost_usd:.4f}"
         )
+
+    async def request_approval(self, req: ApprovalRequest) -> ApprovalDecisionKind:
+        """Display a rich approval panel and prompt the operator for a decision."""
+        flagged = [t for t in req.taint_context if t.injection_flagged]
+        body_lines = [
+            f"[bold]Tool:[/bold] {escape(req.tool_name)}",
+            f"[bold]Risk tier:[/bold] {req.risk_tier.value}",
+            f"[bold]Summary:[/bold] {escape(req.summary)}",
+        ]
+        if flagged:
+            reasons = sorted({r for t in flagged for r in t.detector_reasons})
+            body_lines.append(
+                f"[bold red]PROMPT-INJECTION WARNING:[/bold red] {escape(str(reasons))}"
+            )
+        border = "red" if flagged else "yellow"
+        self._console.print(
+            Panel("\n".join(body_lines), title="AEGIS Approval Required", border_style=border)
+        )
+        allow_session = req.risk_tier.value == "ask_once_per_session" and not flagged
+        choices = "[y] approve once / [s] approve session / [n] deny" if allow_session else (
+            "[y] approve once / [n] deny"
+        )
+        answer = self._console.input(f"Decision ({choices}): ").strip().lower()
+        if answer in {"y", "yes"}:
+            return "approve_once"
+        if allow_session and answer in {"s", "session"}:
+            return "approve_session"
+        return "deny"
