@@ -17,8 +17,14 @@ from aegis.observability.logging import configure_logging
 from aegis.observability.replay import ReplayEngine
 from aegis.observability.tracing import TaskTracer, configure_otel
 from aegis.orchestrator.loop import AgentOrchestrator
+from aegis.policy.approvals import ApprovalService
+from aegis.policy.audit import AuditLogger
+from aegis.policy.engine import PolicyEngine
+from aegis.policy.loader import load_policy
+from aegis.policy.snapshots import SnapshotManager
 from aegis.storage.sqlite import SQLiteStorage
 from aegis.tools.files import DeleteFileTool, ListFilesTool, ReadFileTool, WriteFileTool
+from aegis.tools.http import HttpFetchTool
 from aegis.tools.registry import ToolRegistry
 from aegis.tools.shell import RunCommandTool, build_sandbox_runner
 
@@ -27,6 +33,8 @@ app = typer.Typer(
     help="AEGIS — trustworthy, self-improving, observable autonomous AI agent.",
     no_args_is_help=True,
 )
+audit_app = typer.Typer(help="Inspect and verify the append-only hash-chained audit log.")
+app.add_typer(audit_app, name="audit")
 console = Console()
 
 
@@ -36,6 +44,7 @@ def build_default_registry(settings: Settings) -> ToolRegistry:
     registry.register(WriteFileTool())
     registry.register(ListFilesTool())
     registry.register(DeleteFileTool())
+    registry.register(HttpFetchTool())
     runner = build_sandbox_runner(settings)
     registry.register(RunCommandTool(runner, timeout_s=settings.sandbox_timeout_s))
     return registry
@@ -51,12 +60,22 @@ def _build_runtime(settings: Settings) -> tuple[SQLiteStorage, AgentOrchestrator
     registry = build_default_registry(settings)
     tracer = TaskTracer(storage, otel_enabled=settings.otel_enabled)
     channel = CLIChannel(console)
+    policy_cfg = load_policy(settings.policy_path)
+    policy = PolicyEngine(policy_cfg)
+    audit = AuditLogger(storage)
+    approvals = ApprovalService(storage, audit, timeout_s=settings.approval_timeout_s)
+    snapshots = SnapshotManager(storage, settings.snapshot_dir)
     orchestrator = AgentOrchestrator(
         storage=storage,
         provider=provider,
         tools=registry,
         tracer=tracer,
         workspace_dir=settings.workspace_dir,
+        policy=policy,
+        audit=audit,
+        approvals=approvals,
+        snapshots=snapshots,
+        approval_handler=channel.request_approval,
     )
     return storage, orchestrator, channel
 
@@ -151,6 +170,69 @@ def resume(task_id: str = typer.Argument(..., help="Interrupted task UUID to res
         try:
             result = await orchestrator.resume_task(uid, on_event=channel.on_progress)
             channel.render_task_result(result)
+        finally:
+            await storage.close()
+
+    asyncio.run(_go())
+
+
+@app.command()
+def undo(
+    task_id: str = typer.Argument(..., help="Task UUID whose file edits should be reverted."),
+    force: bool = typer.Option(False, "--force", help="Revert even if files changed afterwards."),
+) -> None:
+    """Undo snapshot-backed file edits made by a task."""
+    settings = Settings()
+    uid = UUID(task_id)
+
+    async def _go() -> None:
+        storage = SQLiteStorage(settings.db_path)
+        await storage.init()
+        try:
+            snapshots = SnapshotManager(storage, settings.snapshot_dir)
+            report = await snapshots.undo_task(
+                uid, settings.workspace_dir / str(uid), force=force
+            )
+            await AuditLogger(storage).append(
+                event_type="file.reverted",
+                user_id=settings.default_user_id,
+                task_id=uid,
+                payload={
+                    "restored": report.restored,
+                    "deleted": report.deleted,
+                    "skipped_conflicts": report.skipped_conflicts,
+                },
+            )
+            console.print(f"[green]Restored:[/green] {report.restored or 'none'}")
+            console.print(f"[yellow]Deleted created files:[/yellow] {report.deleted or 'none'}")
+            if report.skipped_conflicts:
+                console.print(f"[red]Skipped conflicts:[/red] {report.skipped_conflicts}")
+        finally:
+            await storage.close()
+
+    asyncio.run(_go())
+
+
+@audit_app.command("verify")
+def audit_verify() -> None:
+    """Verify SHA-256 hash-chain integrity across the immutable audit log."""
+    settings = Settings()
+
+    async def _go() -> None:
+        storage = SQLiteStorage(settings.db_path)
+        await storage.init()
+        try:
+            report = await AuditLogger(storage).verify_integrity()
+            if report.ok:
+                console.print(
+                    f"[bold green]AUDIT OK[/bold green]: {report.entries_checked} entries verified."
+                )
+            else:
+                console.print(
+                    f"[bold red]AUDIT TAMPERED[/bold red] at seq={report.broken_at_seq}: "
+                    f"{report.reason}"
+                )
+                raise typer.Exit(code=1)
         finally:
             await storage.close()
 

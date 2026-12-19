@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from contextlib import contextmanager
 from typing import Any
@@ -46,13 +47,15 @@ class TaskTracer:
         self._otel_enabled = otel_enabled
         self._otel_tracer = trace.get_tracer("aegis")
         self._seq_cache: dict[UUID, int] = {}
+        self._seq_lock = asyncio.Lock()
 
     async def _next_seq(self, task_id: UUID) -> int:
-        if task_id not in self._seq_cache:
-            self._seq_cache[task_id] = await self._storage.next_trace_seq(task_id)
-        seq = self._seq_cache[task_id]
-        self._seq_cache[task_id] = seq + 1
-        return seq
+        async with self._seq_lock:
+            if task_id not in self._seq_cache:
+                self._seq_cache[task_id] = await self._storage.next_trace_seq(task_id)
+            seq = self._seq_cache[task_id]
+            self._seq_cache[task_id] = seq + 1
+            return seq
 
     @contextmanager
     def span(self, name: str, attributes: dict[str, Any] | None = None) -> Any:

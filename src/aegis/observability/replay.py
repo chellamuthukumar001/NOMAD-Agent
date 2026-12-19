@@ -107,6 +107,14 @@ def _summarize_event(event: TraceEvent) -> str:
         return f"[{backend}] exit={exit_code} cmd={command}"
     if event.kind == TraceKind.VERIFY_RESULT:
         return f"passed={data.get('passed')} {data.get('summary', '')}"
+    if event.kind == TraceKind.POLICY_DECISION:
+        flag = " [TAINT]" if data.get("taint_escalated") else ""
+        tname = data.get("tool_name", "?")
+        effect = data.get("effect", "?")
+        tier = data.get("risk_tier", "?")
+        return f"{tname} -> {effect} ({tier}){flag}"
+    if event.kind == TraceKind.APPROVAL_EVENT:
+        return f"{data.get('tool_name', '?')} approval={data.get('status', '?')}"
     if event.kind == TraceKind.ERROR:
         return str(data.get("message", "error"))
     return str(data.get("summary", data))
