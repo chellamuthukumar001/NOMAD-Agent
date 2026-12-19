@@ -74,8 +74,14 @@ export function ControlDrawer({ open, tab, onTabChange, onClose, onMutated }: Co
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[#001b4e]/25 backdrop-blur-sm">
-      <div className="flex h-full w-full max-w-2xl flex-col border-l border-slate-200 bg-white shadow-2xl">
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-[#001b4e]/25 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="flex h-full w-full max-w-2xl flex-col border-l border-slate-200 bg-white shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
           <div>
             <h2 className="text-sm font-bold text-[#001b4e]">NOMAD Control Plane</h2>
@@ -290,7 +296,7 @@ export function ControlDrawer({ open, tab, onTabChange, onClose, onMutated }: Co
 
           {tab === "cost" && cost && (
             <div className="space-y-4">
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                 {[
                   { label: "Total Tasks", val: String(cost.total_tasks) },
                   { label: "Total Spend", val: `$${cost.total_cost_usd.toFixed(4)}`, accent: true },
@@ -358,8 +364,8 @@ export function ControlDrawer({ open, tab, onTabChange, onClose, onMutated }: Co
                     : `TAMPERED at seq=${auditCheck.broken_at_seq}: ${auditCheck.reason}`}
                 </div>
               )}
-              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-                <table className="w-full text-xs">
+              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+                <table className="min-w-[420px] w-full text-xs">
                   <thead className="bg-slate-50 text-slate-500">
                     <tr>
                       <th className="p-2 text-left">Seq</th>
