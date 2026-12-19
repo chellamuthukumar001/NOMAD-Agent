@@ -162,6 +162,12 @@ def test_fastapi_endpoints_and_policy_validation(tmp_path: Path) -> None:
         assert client.get(f"/api/tasks/{tid}").status_code == 200
         assert client.get("/api/tasks").json()
 
+        # Delete session endpoint removes task cleanly and 404s afterwards.
+        t_del = client.post("/api/tasks", json={"goal": "Temp session", "dry_run": True})
+        del_id = t_del.json()["id"]
+        assert client.delete(f"/api/tasks/{del_id}").status_code == 200
+        assert client.get(f"/api/tasks/{del_id}").status_code == 404
+
         m_resp = client.post(
             "/api/memory",
             json={"subject": "user.theme", "predicate": "is", "object_value": "dark"},

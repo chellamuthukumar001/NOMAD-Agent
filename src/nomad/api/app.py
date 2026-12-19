@@ -277,6 +277,17 @@ def create_app(
             raise HTTPException(status_code=404, detail="Task not found")
         return task.model_dump(mode="json")
 
+    @app.delete("/api/tasks/{task_id}")
+    async def delete_task(task_id: UUID) -> dict[str, bool]:
+        bg = running_tasks.pop(task_id, None)
+        if bg is not None:
+            bg.cancel()
+        deleted = await storage.delete_task(task_id)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Task not found")
+        await broadcast({"type": "task.deleted", "task_id": str(task_id)})
+        return {"deleted": True}
+
     @app.get("/api/tasks/{task_id}/replay")
     async def replay_task(task_id: UUID) -> dict[str, Any]:
         try:

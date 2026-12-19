@@ -166,6 +166,11 @@ class PostgresStorage:
             )
         return task
 
+    async def delete_task(self, task_id: UUID) -> bool:
+        async with self._req_pool().acquire() as conn:
+            res = await conn.execute("DELETE FROM tasks WHERE id=$1", task_id)
+        return str(res).endswith(" 1")
+
     async def list_tasks(
         self,
         *,

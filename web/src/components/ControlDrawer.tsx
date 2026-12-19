@@ -74,30 +74,30 @@ export function ControlDrawer({ open, tab, onTabChange, onClose, onMutated }: Co
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm">
-      <div className="flex h-full w-full max-w-2xl flex-col border-l border-white/[0.08] bg-[#0b0f19] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3.5">
+    <div className="fixed inset-0 z-50 flex justify-end bg-[#001b4e]/25 backdrop-blur-sm">
+      <div className="flex h-full w-full max-w-2xl flex-col border-l border-slate-200 bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
           <div>
-            <h2 className="text-sm font-semibold text-white">NOMAD Control Plane</h2>
-            <p className="text-xs text-slate-400">Trust, learning, cost, policy & audit</p>
+            <h2 className="text-sm font-bold text-[#001b4e]">NOMAD Control Plane</h2>
+            <p className="text-xs text-slate-500">Trust, learning, cost, policy & audit</p>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/[0.06] hover:text-white"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
           >
             <XIcon className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex gap-1 overflow-x-auto border-b border-white/[0.07] px-4 py-2">
+        <div className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-slate-50 px-4 py-2">
           {DRAWER_TABS.map((t) => (
             <button
               key={t.id}
               onClick={() => onTabChange(t.id)}
               className={`rounded-full px-3 py-1 text-xs font-medium transition whitespace-nowrap ${
                 tab === t.id
-                  ? "bg-orange-500/20 text-orange-300 ring-1 ring-orange-500/40"
-                  : "text-slate-400 hover:bg-white/[0.06] hover:text-slate-200"
+                  ? "bg-orange-500 text-white shadow-sm"
+                  : "text-slate-600 hover:bg-slate-200/70 hover:text-[#001b4e]"
               }`}
             >
               {t.label}
@@ -105,9 +105,9 @@ export function ControlDrawer({ open, tab, onTabChange, onClose, onMutated }: Co
           ))}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5">
+        <div className="flex-1 overflow-y-auto bg-[#f8fafc] p-5">
           {error && (
-            <div className="mb-4 rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs text-rose-200">
+            <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
               {error}
             </div>
           )}
@@ -120,21 +120,19 @@ export function ControlDrawer({ open, tab, onTabChange, onClose, onMutated }: Co
                 return (
                   <div
                     key={a.id}
-                    className={`rounded-xl border p-3.5 text-xs ${
-                      flagged
-                        ? "border-rose-500/50 bg-rose-950/30"
-                        : "border-white/[0.08] bg-white/[0.02]"
+                    className={`rounded-xl border p-3.5 text-xs shadow-sm ${
+                      flagged ? "border-rose-300 bg-rose-50" : "border-slate-200 bg-white"
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-mono font-medium text-amber-300">{a.tool_name}</span>
-                      <span className="uppercase text-slate-400">
+                      <span className="font-mono font-semibold text-orange-600">{a.tool_name}</span>
+                      <span className="uppercase text-slate-500">
                         {a.status} · {a.risk_tier}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-slate-200 leading-relaxed">{a.summary}</p>
+                    <p className="mt-1.5 leading-relaxed text-slate-700">{a.summary}</p>
                     {flagged && (
-                      <p className="mt-1.5 font-medium text-rose-300">
+                      <p className="mt-1.5 font-semibold text-rose-600">
                         Prompt-injection warning flagged in untrusted context.
                       </p>
                     )}
@@ -178,7 +176,7 @@ export function ControlDrawer({ open, tab, onTabChange, onClose, onMutated }: Co
                 );
               })}
               {approvals.length === 0 && (
-                <p className="py-10 text-center text-xs text-slate-500">No approval records yet.</p>
+                <p className="py-10 text-center text-xs text-slate-400">No approval records yet.</p>
               )}
             </div>
           )}
@@ -188,17 +186,17 @@ export function ControlDrawer({ open, tab, onTabChange, onClose, onMutated }: Co
               {skills.map((s) => (
                 <div
                   key={s.id}
-                  className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5 text-xs"
+                  className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs shadow-sm"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono font-semibold text-white">
+                    <span className="font-mono font-semibold text-[#001b4e]">
                       {s.slug}@{s.version}
                     </span>
-                    <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] uppercase text-emerald-300">
+                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium uppercase text-emerald-700 ring-1 ring-emerald-200">
                       {s.status}
                     </span>
                   </div>
-                  <p className="mt-1.5 text-slate-400">{s.trigger_description}</p>
+                  <p className="mt-1.5 text-slate-600">{s.trigger_description}</p>
                   <div className="mt-3 flex items-center justify-between text-slate-500">
                     <span>
                       {(s.metrics.rolling_success_rate * 100).toFixed(0)}% · {s.metrics.total_uses} uses
@@ -209,7 +207,7 @@ export function ControlDrawer({ open, tab, onTabChange, onClose, onMutated }: Co
                           await api.demoteSkill(s.slug, s.version);
                           await load("skills");
                         }}
-                        className="text-rose-400 hover:underline"
+                        className="font-medium text-rose-600 hover:underline"
                       >
                         Demote
                       </button>
@@ -218,7 +216,7 @@ export function ControlDrawer({ open, tab, onTabChange, onClose, onMutated }: Co
                 </div>
               ))}
               {skills.length === 0 && (
-                <p className="col-span-2 py-10 text-center text-xs text-slate-500">
+                <p className="col-span-2 py-10 text-center text-xs text-slate-400">
                   No learned skills registered yet.
                 </p>
               )}
@@ -241,21 +239,21 @@ export function ControlDrawer({ open, tab, onTabChange, onClose, onMutated }: Co
                   placeholder="subject"
                   value={memForm.subject}
                   onChange={(e) => setMemForm({ ...memForm, subject: e.target.value })}
-                  className="rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-xs outline-none focus:border-orange-500/60"
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-orange-500"
                 />
                 <input
                   placeholder="predicate"
                   value={memForm.predicate}
                   onChange={(e) => setMemForm({ ...memForm, predicate: e.target.value })}
-                  className="rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-xs outline-none focus:border-orange-500/60"
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-orange-500"
                 />
                 <input
                   placeholder="value"
                   value={memForm.value}
                   onChange={(e) => setMemForm({ ...memForm, value: e.target.value })}
-                  className="rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-xs outline-none focus:border-orange-500/60"
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-orange-500"
                 />
-                <button className="nomad-btn-gradient rounded-lg px-3 py-1.5 text-xs font-medium text-white">
+                <button className="nomad-btn-gradient rounded-lg px-3 py-1.5 text-xs font-medium text-white shadow-sm">
                   Remember
                 </button>
               </form>
@@ -263,28 +261,28 @@ export function ControlDrawer({ open, tab, onTabChange, onClose, onMutated }: Co
                 {memory.map((m) => (
                   <div
                     key={m.id}
-                    className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.02] px-3.5 py-2.5 text-xs"
+                    className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs shadow-sm"
                   >
                     <div>
-                      <span className="font-mono text-orange-300">
+                      <span className="font-mono font-medium text-orange-600">
                         {m.subject} {m.predicate}
                       </span>
-                      <span className="mx-2 text-slate-500">=</span>
-                      <span className="text-slate-100">{m.object_value}</span>
+                      <span className="mx-2 text-slate-400">=</span>
+                      <span className="text-[#001b4e]">{m.object_value}</span>
                     </div>
                     <button
                       onClick={async () => {
                         await api.deleteMemory(m.id);
                         await load("memory");
                       }}
-                      className="text-rose-400 hover:underline"
+                      className="font-medium text-rose-600 hover:underline"
                     >
                       Delete
                     </button>
                   </div>
                 ))}
                 {memory.length === 0 && (
-                  <p className="py-8 text-center text-xs text-slate-500">No active memories.</p>
+                  <p className="py-8 text-center text-xs text-slate-400">No active memories.</p>
                 )}
               </div>
             </div>
@@ -300,12 +298,12 @@ export function ControlDrawer({ open, tab, onTabChange, onClose, onMutated }: Co
                 ].map((c) => (
                   <div
                     key={c.label}
-                    className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4"
+                    className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
                   >
-                    <div className="text-[11px] text-slate-400">{c.label}</div>
+                    <div className="text-[11px] text-slate-500">{c.label}</div>
                     <div
-                      className={`mt-1 text-xl font-semibold ${
-                        c.accent ? "text-orange-400" : "text-white"
+                      className={`mt-1 text-xl font-bold ${
+                        c.accent ? "text-orange-600" : "text-[#001b4e]"
                       }`}
                     >
                       {c.val}
@@ -313,7 +311,7 @@ export function ControlDrawer({ open, tab, onTabChange, onClose, onMutated }: Co
                   </div>
                 ))}
               </div>
-              <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
+              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <svg viewBox="0 0 600 120" className="h-32 w-full">
                   {cost.series.map((pt, i) => {
                     const maxCost = Math.max(0.001, ...cost.series.map((x) => x.cost_usd));
@@ -339,20 +337,20 @@ export function ControlDrawer({ open, tab, onTabChange, onClose, onMutated }: Co
           {tab === "audit" && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-400">Append-only SHA-256 hash chain</span>
+                <span className="text-xs text-slate-600">Append-only SHA-256 hash chain</span>
                 <button
                   onClick={async () => setAuditCheck(await api.verifyAudit())}
-                  className="nomad-btn-gradient rounded-lg px-3 py-1.5 text-xs font-medium text-white"
+                  className="nomad-btn-gradient rounded-lg px-3 py-1.5 text-xs font-medium text-white shadow-sm"
                 >
                   Verify Chain
                 </button>
               </div>
               {auditCheck && (
                 <div
-                  className={`rounded-lg border px-3 py-2 text-xs ${
+                  className={`rounded-lg border px-3 py-2 text-xs font-medium ${
                     auditCheck.ok
-                      ? "border-emerald-500/40 bg-emerald-950/40 text-emerald-200"
-                      : "border-rose-500/40 bg-rose-950/40 text-rose-200"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      : "border-rose-200 bg-rose-50 text-rose-700"
                   }`}
                 >
                   {auditCheck.ok
@@ -360,9 +358,9 @@ export function ControlDrawer({ open, tab, onTabChange, onClose, onMutated }: Co
                     : `TAMPERED at seq=${auditCheck.broken_at_seq}: ${auditCheck.reason}`}
                 </div>
               )}
-              <div className="overflow-hidden rounded-xl border border-white/[0.08]">
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <table className="w-full text-xs">
-                  <thead className="bg-white/[0.04] text-slate-400">
+                  <thead className="bg-slate-50 text-slate-500">
                     <tr>
                       <th className="p-2 text-left">Seq</th>
                       <th className="p-2 text-left">Event</th>
@@ -372,10 +370,10 @@ export function ControlDrawer({ open, tab, onTabChange, onClose, onMutated }: Co
                   </thead>
                   <tbody>
                     {audit.map((e) => (
-                      <tr key={e.seq} className="border-t border-white/[0.06]">
-                        <td className="p-2 text-slate-500">{e.seq}</td>
-                        <td className="p-2 font-mono text-orange-300">{e.event_type}</td>
-                        <td className="p-2 text-slate-300">{e.user_id}</td>
+                      <tr key={e.seq} className="border-t border-slate-100">
+                        <td className="p-2 text-slate-400">{e.seq}</td>
+                        <td className="p-2 font-mono font-medium text-orange-600">{e.event_type}</td>
+                        <td className="p-2 text-slate-700">{e.user_id}</td>
                         <td className="p-2 font-mono text-slate-500">{e.entry_hash.slice(0, 14)}…</td>
                       </tr>
                     ))}
@@ -388,7 +386,7 @@ export function ControlDrawer({ open, tab, onTabChange, onClose, onMutated }: Co
           {tab === "policy" && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-400">policies/default.yaml</span>
+                <span className="text-xs font-mono text-slate-600">policies/default.yaml</span>
                 <button
                   onClick={async () => {
                     try {
@@ -398,17 +396,17 @@ export function ControlDrawer({ open, tab, onTabChange, onClose, onMutated }: Co
                       setError(e instanceof Error ? e.message : String(e));
                     }
                   }}
-                  className="nomad-btn-gradient rounded-lg px-3.5 py-1.5 text-xs font-medium text-white"
+                  className="nomad-btn-gradient rounded-lg px-3.5 py-1.5 text-xs font-medium text-white shadow-sm"
                 >
                   Validate & Save
                 </button>
               </div>
-              {policyMsg && <p className="text-xs text-emerald-400">{policyMsg}</p>}
+              {policyMsg && <p className="text-xs font-medium text-emerald-600">{policyMsg}</p>}
               <textarea
                 value={policyYaml}
                 onChange={(e) => setPolicyYaml(e.target.value)}
                 rows={26}
-                className="w-full rounded-xl border border-white/[0.1] bg-[#070a11] p-3.5 font-mono text-xs leading-relaxed text-slate-200 outline-none focus:border-orange-500/60"
+                className="w-full rounded-xl border border-slate-300 bg-white p-3.5 font-mono text-xs leading-relaxed text-slate-800 shadow-inner outline-none focus:border-orange-500"
               />
             </div>
           )}
@@ -429,21 +427,21 @@ export function ControlDrawer({ open, tab, onTabChange, onClose, onMutated }: Co
                   placeholder="Job name"
                   value={schedForm.name}
                   onChange={(e) => setSchedForm({ ...schedForm, name: e.target.value })}
-                  className="rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-xs outline-none focus:border-orange-500/60"
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-orange-500"
                 />
                 <input
                   placeholder="0 * * * *"
                   value={schedForm.cron}
                   onChange={(e) => setSchedForm({ ...schedForm, cron: e.target.value })}
-                  className="rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 font-mono text-xs outline-none focus:border-orange-500/60"
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs outline-none focus:border-orange-500"
                 />
                 <input
                   placeholder="Task template"
                   value={schedForm.template}
                   onChange={(e) => setSchedForm({ ...schedForm, template: e.target.value })}
-                  className="rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-xs outline-none focus:border-orange-500/60"
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-orange-500"
                 />
-                <button className="nomad-btn-gradient rounded-lg px-3 py-1.5 text-xs font-medium text-white">
+                <button className="nomad-btn-gradient rounded-lg px-3 py-1.5 text-xs font-medium text-white shadow-sm">
                   Add Job
                 </button>
               </form>
@@ -451,19 +449,19 @@ export function ControlDrawer({ open, tab, onTabChange, onClose, onMutated }: Co
                 {schedule.jobs.map((j) => (
                   <div
                     key={j.id}
-                    className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.02] px-3.5 py-2.5 text-xs"
+                    className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs shadow-sm"
                   >
                     <div>
-                      <span className="font-medium text-white">{j.name}</span>
-                      <span className="ml-2 text-slate-400">
+                      <span className="font-semibold text-[#001b4e]">{j.name}</span>
+                      <span className="ml-2 text-slate-500">
                         {j.kind} · {j.mode}
                       </span>
                     </div>
-                    <span className="text-slate-400">{j.task_template}</span>
+                    <span className="text-slate-600">{j.task_template}</span>
                   </div>
                 ))}
                 {schedule.jobs.length === 0 && (
-                  <p className="py-8 text-center text-xs text-slate-500">No scheduled jobs.</p>
+                  <p className="py-8 text-center text-xs text-slate-400">No scheduled jobs.</p>
                 )}
               </div>
             </div>

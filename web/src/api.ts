@@ -146,6 +146,7 @@ export const api = {
       })
     }),
   runTask: (id: string) => req(`/api/tasks/${id}/run`, { method: "POST" }),
+  deleteTask: (id: string) => req<{ deleted: boolean }>(`/api/tasks/${id}`, { method: "DELETE" }),
   replay: (id: string) => req<ReplayData>(`/api/tasks/${id}/replay`),
   approvals: () => req<ApprovalItem[]>("/api/approvals"),
   decideApproval: (id: string, decision: "approve_once" | "approve_session" | "deny") =>

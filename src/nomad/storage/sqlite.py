@@ -337,6 +337,16 @@ class SQLiteStorage:
                 raise StorageError(f"Task {task.id} not found for update")
         return task
 
+    async def delete_task(self, task_id: UUID) -> bool:
+        return await asyncio.to_thread(self._delete_task_sync, task_id)
+
+    def _delete_task_sync(self, task_id: UUID) -> bool:
+        with self._lock:
+            conn = self._connect()
+            cur = conn.execute("DELETE FROM tasks WHERE id = ?", (str(task_id),))
+            conn.commit()
+            return cur.rowcount > 0
+
     async def list_tasks(
         self,
         *,
