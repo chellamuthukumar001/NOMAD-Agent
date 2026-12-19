@@ -365,6 +365,17 @@ def skill_list() -> None:
 
 
 @app.command()
+def serve(
+    host: str = typer.Option("127.0.0.1", "--host", help="Bind host."),
+    port: int = typer.Option(8000, "--port", help="Bind port."),
+) -> None:
+    """Start the AEGIS FastAPI control-plane server."""
+    import uvicorn
+
+    uvicorn.run("aegis.api.app:create_app", factory=True, host=host, port=port, reload=False)
+
+
+@app.command()
 def doctor() -> None:
     """Check local environment readiness (provider key, model, sandbox backend)."""
     settings = Settings()
