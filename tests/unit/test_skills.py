@@ -1,0 +1,120 @@
+"""Unit tests for skill Markdown+YAML format, proposer, verifier, and rollback."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from aegis.core.models import SkillStatus, Task, TaskStatus, TraceEvent, TraceKind
+from aegis.policy.audit import AuditLogger
+from aegis.skills.format import (
+    SkillDocument,
+    SkillFrontmatter,
+    SkillTestCase,
+    parse_skill_markdown,
+)
+from aegis.skills.proposer import SkillProposer
+from aegis.skills.registry import SkillRegistry
+from aegis.skills.verifier import SkillVerifier
+from aegis.storage.sqlite import SQLiteStorage
+
+
+def test_skill_markdown_yaml_roundtrip() -> None:
+    doc = SkillDocument(
+        frontmatter=SkillFrontmatter(
+            name="CSV Summary",
+            slug="csv-summary",
+            version="1.0.0",
+            trigger="Summarize a CSV file",
+            required_tools=["read_file", "run_command"],
+            known_pitfalls=["Handle UTF-8 BOM"],
+            verification_suite=[
+                SkillTestCase(
+                    name="basic",
+                    goal="Summarize data.csv",
+                    expected_substrings=["mean="],
+                )
+            ],
+        ),
+        body="# CSV Summary\n\n## Procedure\n1. Read CSV.\n2. Compute stats.",
+    )
+    rendered = doc.render_markdown()
+    parsed = parse_skill_markdown(rendered)
+    assert parsed.frontmatter.slug == "csv-summary"
+    assert parsed.frontmatter.version == "1.0.0"
+    assert parsed.frontmatter.verification_suite[0].expected_substrings == ["mean="]
+    assert doc.content_hash() == parsed.content_hash()
+
+
+def test_skill_proposer_extracts_successful_steps() -> None:
+    task = Task(user_id="u1", goal="Generate fibonacci script")
+    traces = [
+        TraceEvent(
+            task_id=task.id,
+            span_id="s1",
+            seq=0,
+            kind=TraceKind.TOOL_CALL,
+            data={"tool_name": "write_file", "arguments": {"path": "fib.py"}, "ok": True},
+        ),
+        TraceEvent(
+            task_id=task.id,
+            span_id="s2",
+            seq=1,
+            kind=TraceKind.TOOL_CALL,
+            data={
+                "tool_name": "run_command",
+                "arguments": {"command": "python fib.py"},
+                "ok": False,
+            },
+        ),
+    ]
+    proposed = SkillProposer().propose_from_trace(task=task, traces=traces)
+    assert "write_file" in proposed.frontmatter.required_tools
+    assert "run_command" not in proposed.frontmatter.required_tools
+    assert proposed.frontmatter.known_pitfalls  # captured from failed step
+
+
+async def test_candidate_skill_not_matched_until_verified(tmp_path: Path) -> None:
+    storage = SQLiteStorage(tmp_path / "skills.db")
+    await storage.init()
+    try:
+        reg = SkillRegistry(storage, tmp_path / "skills", audit=AuditLogger(storage))
+        doc = SkillDocument(
+            frontmatter=SkillFrontmatter(
+                name="CSV Report",
+                slug="csv-report",
+                version="1.0.0",
+                trigger="Summarize numeric columns from a CSV file",
+                verification_suite=[
+                    SkillTestCase(
+                        name="smoke",
+                        goal="Summarize data.csv",
+                        expected_substrings=["mean="],
+                    )
+                ],
+            ),
+            body="Use statistics.mean on CSV rows.",
+        )
+        rec = await reg.register_candidate(doc)
+        assert rec.status == SkillStatus.CANDIDATE
+        # Candidate must NOT be returned for prompt injection!
+        assert await reg.match_active_skills("Summarize CSV numeric columns") == []
+
+        async def passing_exec(_d: SkillDocument, case: SkillTestCase, _ws: Path) -> Task:
+            return Task(
+                user_id="verifier",
+                goal=case.goal,
+                status=TaskStatus.DONE,
+                result_summary="mean=20.0",
+            )
+
+        promoted, report = await reg.verify_and_promote(
+            "csv-report", "1.0.0", SkillVerifier(passing_exec)
+        )
+        assert report.passed is True
+        assert promoted.status == SkillStatus.ACTIVE
+
+        matched = await reg.match_active_skills("Summarize CSV numeric columns")
+        assert len(matched) == 1
+        assert matched[0].record.version == "1.0.0"
+    finally:
+        await storage.close()
