@@ -1,0 +1,36 @@
+# Render Blueprint for NOMAD (Free Tier: 750 hrs/mo, no credit card required)
+# Deploy 1-click at: https://render.com/deploy?repo=https://github.com/chellamuthukumar001/NOMAD-Agent
+
+services:
+  - type: web
+    name: nomad-agent
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: NOMAD_PROVIDER
+        value: openrouter
+      - key: NOMAD_OPENROUTER_MODEL
+        value: openrouter/free
+      - key: NOMAD_OPENROUTER_APP_NAME
+        value: NOMAD
+      - key: NOMAD_OPENROUTER_CATEGORIES
+        value: cli-agent,cloud-agent,programming-app
+      - key: NOMAD_OPENROUTER_SITE_URL
+        value: https://github.com/chellamuthukumar001/NOMAD-Agent
+      - key: NOMAD_SANDBOX_BACKEND
+        value: local_dev
+      - key: NOMAD_DATA_DIR
+        value: /data
+      - key: NOMAD_DB_PATH
+        value: /data/nomad.db
+      - key: NOMAD_WORKSPACE_DIR
+        value: /data/workspace
+      - key: NOMAD_SNAPSHOT_DIR
+        value: /data/snapshots
+      - key: NOMAD_SKILLS_DIR
+        value: /data/skills
