@@ -1,3 +1,60 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  body {
+    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    background-color: #070a11;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+}
+
+.nomad-glow {
+  background: radial-gradient(
+      620px circle at 50% 28%,
+      rgba(255, 106, 0, 0.14),
+      rgba(0, 27, 78, 0.22) 45%,
+      transparent 74%
+    );
+}
+
+.nomad-btn-gradient {
+  background: linear-gradient(135deg, #ff7a00 0%, #e63928 100%);
+}
+
+.nomad-btn-gradient:hover:not(:disabled) {
+  background: linear-gradient(135deg, #ff8f24 0%, #f04a39 100%);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.2);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.35);
+}
+
+@keyframes pulse-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.animate-pulse-soft {
+  animation: pulse-soft 1.8s ease-in-out infinite;
+}

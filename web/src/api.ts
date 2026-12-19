@@ -1,7 +1,19 @@
+export interface MetaInfo {
+  name: string;
+  version: string;
+  provider: string;
+  model: string;
+  sandbox_backend: string;
+  policy_version: string;
+}
+
 export interface TaskItem {
   id: string;
   goal: string;
   status: string;
+  dry_run?: boolean;
+  error_reason?: string | null;
+  result_summary?: string | null;
   usage: {
     steps: number;
     input_tokens: number;
@@ -9,8 +21,14 @@ export interface TaskItem {
     cost_usd: number;
     wall_clock_s: number;
   };
+  budget?: {
+    max_steps: number;
+    max_tokens: number;
+    max_cost_usd: number;
+    max_wall_clock_s: number;
+  };
   created_at: string;
-  result_summary?: string | null;
+  updated_at?: string;
 }
 
 export interface ApprovalItem {
@@ -20,6 +38,7 @@ export interface ApprovalItem {
   summary: string;
   risk_tier: string;
   status: string;
+  args_preview?: Record<string, unknown>;
   taint_context: { injection_flagged: boolean; detector_reasons: string[] }[];
   decided_by?: string | null;
 }
@@ -43,19 +62,29 @@ export interface MemoryItem {
   provenance_excerpt: string;
 }
 
+export interface ReplayStep {
+  seq: number;
+  kind: string;
+  summary: string;
+  tokens: number;
+  cost_usd: number;
+  latency_ms: number;
+  detail?: Record<string, unknown>;
+}
+
 export interface ReplayData {
   task_id: string;
   goal: string;
   final_status: string;
+  model_calls: number;
+  tool_calls: number;
+  sandbox_execs: number;
+  errors: number;
+  total_input_tokens: number;
+  total_output_tokens: number;
   total_cost_usd: number;
-  steps: {
-    seq: number;
-    kind: string;
-    summary: string;
-    tokens: number;
-    cost_usd: number;
-    latency_ms: number;
-  }[];
+  total_latency_ms: number;
+  steps: ReplayStep[];
 }
 
 export interface CostMetrics {
@@ -103,11 +132,18 @@ async function req<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  meta: () => req<MetaInfo>("/api/meta"),
   tasks: () => req<TaskItem[]>("/api/tasks"),
-  createTask: (goal: string, dry_run = false, execute = false) =>
+  task: (id: string) => req<TaskItem>(`/api/tasks/${id}`),
+  createTask: (goal: string, opts: { dry_run?: boolean; execute?: boolean; max_steps?: number } = {}) =>
     req<TaskItem>("/api/tasks", {
       method: "POST",
-      body: JSON.stringify({ goal, dry_run, execute })
+      body: JSON.stringify({
+        goal,
+        dry_run: opts.dry_run ?? false,
+        execute: opts.execute ?? true,
+        max_steps: opts.max_steps
+      })
     }),
   runTask: (id: string) => req(`/api/tasks/${id}/run`, { method: "POST" }),
   replay: (id: string) => req<ReplayData>(`/api/tasks/${id}/replay`),

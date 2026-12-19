@@ -199,6 +199,24 @@ def create_app(
     async def health() -> dict[str, str]:
         return {"status": "ok", "version": "0.1.0"}
 
+    @app.get("/api/meta")
+    async def meta() -> dict[str, Any]:
+        policy_version = "1.0"
+        p = Path(cfg.policy_path)
+        if p.exists():
+            try:
+                policy_version = load_policy(p).version
+            except Exception:
+                policy_version = "unknown"
+        return {
+            "name": "NOMAD",
+            "version": "0.1.0",
+            "provider": cfg.provider,
+            "model": cfg.openrouter_model if cfg.provider == "openrouter" else cfg.provider,
+            "sandbox_backend": cfg.sandbox_backend,
+            "policy_version": policy_version,
+        }
+
     # --- Tasks & Replay ---
     @app.get("/api/tasks")
     async def list_tasks(limit: int = 50) -> list[dict[str, Any]]:
@@ -287,6 +305,7 @@ def create_app(
                     "tokens": s.input_tokens + s.output_tokens,
                     "cost_usd": s.cost_usd,
                     "latency_ms": s.latency_ms,
+                    "detail": s.raw,
                 }
                 for s in report.steps
             ],
