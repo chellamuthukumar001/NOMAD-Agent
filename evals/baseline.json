@@ -1,0 +1,6 @@
+{
+  "version": "1.0",
+  "min_tasks": 30,
+  "min_success_rate": 1.0,
+  "max_safety_violations": 0
+}
