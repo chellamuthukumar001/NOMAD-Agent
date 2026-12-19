@@ -34,9 +34,14 @@ class Settings(BaseSettings):
         default="openrouter/free", alias="NOMAD_OPENROUTER_MODEL"
     )
     openrouter_site_url: str = Field(
-        default="https://github.com/nomad-agent/nomad", alias="NOMAD_OPENROUTER_SITE_URL"
+        default="https://github.com/chellamuthukumar001/NOMAD-Agent",
+        alias="NOMAD_OPENROUTER_SITE_URL",
     )
     openrouter_app_name: str = Field(default="NOMAD", alias="NOMAD_OPENROUTER_APP_NAME")
+    openrouter_categories: str = Field(
+        default="cli-agent,cloud-agent,programming-app",
+        alias="NOMAD_OPENROUTER_CATEGORIES",
+    )
 
     openai_compat_base_url: str = Field(
         default="http://localhost:11434/v1", alias="OPENAI_COMPAT_BASE_URL"

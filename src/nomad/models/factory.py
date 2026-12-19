@@ -31,6 +31,8 @@ def build_provider(settings: Settings) -> ModelProvider:
             extra_headers={
                 "HTTP-Referer": settings.openrouter_site_url,
                 "X-Title": settings.openrouter_app_name,
+                "X-OpenRouter-Title": settings.openrouter_app_name,
+                "X-OpenRouter-Categories": settings.openrouter_categories,
             },
         )
 
